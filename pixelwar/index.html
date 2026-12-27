@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pixel War | Voidline</title>
-<meta name="description" content="Pixel War de Voidline : une seule toile, quatre départements de Site-15. Pose ton pixel et défends ton territoire.">
+<meta name="description" content="Pixel War de Voidline : une seule toile pour tout le monde. Pose ton pixel et défends tes dessins.">
 <link rel="canonical" href="https://voidline-studio.com/pixelwar/">
 <meta property="og:title" content="Pixel War | Voidline">
-<meta property="og:description" content="Une seule toile, quatre départements de Site-15.">
+<meta property="og:description" content="Une seule toile pour tout le monde.">
 <meta property="og:image" content="https://voidline-studio.com/ressources/og-voidline.jpg">
 <meta name="theme-color" content="#08090C">
 <script src="/assets/gban-guard.js"></script>
@@ -15,10 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
-<canvas id="vue" tabindex="0" aria-label="Toile de 200 sur 200 pixels. Flèches pour déplacer le curseur, Entrée pour poser."></canvas>
+<canvas id="vue" tabindex="0" aria-label="Toile de 200 sur 200 pixels. Flèches haut et bas pour changer de couleur, ZQSD ou Maj et flèches pour déplacer le curseur, Entrée pour poser."></canvas>
 
 <div id="bandeau" hidden role="status"><div id="ba-img"></div><div id="ba-txt"><small id="ba-sur"></small><b id="ba-titre"></b><span id="ba-texte"></span></div></div>
 
@@ -27,157 +27,199 @@
   <div class="case"><small id="t-nom">Fin dans</small><b id="temps">--</b></div>
   <div class="case ligne"><small>En ligne</small><b id="ligne">0</b></div>
   <div class="case" id="c-cache" hidden><small>Visible par</small><b>Staff seul</b></div>
+  <ol id="rang" aria-label="Classement"></ol>
   <button id="b-connexion" hidden>Connexion</button>
   <button id="b-staff" hidden aria-expanded="false" aria-controls="staff">Staff</button>
 </header>
 
 <aside id="cote">
-  <ol id="rang"></ol>
   <div id="alertes"></div>
+  <section id="top" hidden aria-label="Classement"><b>Classement</b><ol id="top-liste"></ol></section>
 </aside>
 
 <aside id="staff" hidden aria-label="Panneau staff">
-  <div id="volets"><button data-v="evts" aria-pressed="true">Événements</button><button data-v="partie" aria-pressed="false">Partie</button><button data-v="gens" aria-pressed="false">Joueurs</button><button data-v="moi" aria-pressed="false" hidden>Exclusif</button></div>
-  <section id="v-evts">
-    <ul id="evts" class="evts"></ul>
-    <div class="col">
-      <button data-a="auto" id="s-auto">Activer les événements automatiques</button>
-      <button data-a="zone" id="s-zone">Confiner la zone centrale</button>
-      <button data-a="simules" id="s-simules">Ajouter des joueurs simulés</button>
-    </div>
-    <form id="f-annonce"><label for="annonce">Annonce à tous les joueurs</label><div><input id="annonce" maxlength="160" required autocomplete="off" placeholder="Fin de la guerre à 21 h"><button>Envoyer</button></div></form>
-  </section>
-  <section id="v-partie" hidden>
+  <div id="s-tete">
+    <p id="p-partie"><b id="s-phase"></b><span id="s-reste"></span></p>
     <dl id="chiffres">
       <div><dt>En ligne</dt><dd id="c-ligne">0</dd></div>
       <div><dt>Toile remplie</dt><dd id="c-rempli">0 %</dd></div>
+      <div><dt>Pixels posés</dt><dd id="c-poses">0</dd></div>
     </dl>
-    <p id="p-partie"></p>
-    <div class="col">
-      <button data-a="pause" id="s-pause">Mettre en pause</button>
-      <button data-a="derniereHeure" id="s-derniere-heure" aria-pressed="false">Activer l’interface de la dernière heure</button>
-      <div class="deux"><button data-a="temps" data-h="-1">Retirer 1 h</button><button data-a="temps" data-h="1">Ajouter 1 h</button></div>
-      <button data-a="terminer" data-sur="Confirmer la fin">Terminer la guerre</button>
-    </div>
-    <form id="f-guerre"><b>Nouvelle guerre</b>
-      <label for="g-debut">Début, vide pour maintenant</label><input id="g-debut" type="datetime-local">
-      <label for="g-heures">Durée en heures</label><input id="g-heures" type="number" min="1" max="336" value="48" required>
-      <label for="g-delai">Attente entre deux pixels, en secondes</label><input id="g-delai" type="number" min="1" max="3600" value="60" required>
-      <button id="g-lancer">Lancer cette guerre</button>
-    </form>
-    <form id="f-delai"><label for="delai">Attente entre deux pixels, en secondes</label><div><input id="delai" type="number" min="1" max="3600" step="1" required><button>Appliquer</button></div></form>
-    <div id="actions"><b>Dernières actions du staff</b><ul></ul></div>
-  </section>
-  <section id="v-gens" hidden>
-    <div class="col"><button id="b-effacer">Effacer une zone de la toile</button></div>
-    <div id="outil-remplir">
-      <h3>Remplir une forme</h3>
-      <p class="outil-aide">Choisis une forme et une couleur, puis fais glisser sur la toile pour la dimensionner. Tu peux sélectionner toute la toile (jusqu’à 400 × 400 pixels).</p>
-      <label for="x-remplir-forme">Forme</label><select id="x-remplir-forme"><option value="rectangle">Rectangle</option><option value="cercle">Cercle / ellipse</option><option value="carre">Carré</option><option value="triangle">Triangle</option></select>
-      <label for="x-remplir-couleur">Couleur</label><select id="x-remplir-couleur"></select>
-      <div class="col"><button id="b-remplir">Choisir la zone à remplir</button></div>
-      <button id="b-remplir-retour" hidden>Annuler le dernier remplissage</button>
-    </div>
-    <div id="outils-dessins">
-    <h3>Bibliothèque de dessins</h3>
-    <p class="outil-aide">Sélectionne une zone déjà peinte pour l’enregistrer comme modèle.</p>
-    <div class="col"><button id="b-capture-dessin">Sélectionner une zone sur la toile</button></div>
-    <form id="f-save-dessin" hidden><label for="x-dessin-nom">Nom du dessin</label><input id="x-dessin-nom" maxlength="32" required autocomplete="off"><button class="large">Ajouter à la bibliothèque</button></form>
-    <ul id="dessins" class="evts"></ul>
-    <form id="f-guide" hidden>
-      <label for="x-guide-dessin">Modèle à afficher</label><select id="x-guide-dessin"></select>
-      <div class="coord"><label for="x-guide-x">X</label><input id="x-guide-x" type="number" min="0" value="0"><label for="x-guide-y">Y</label><input id="x-guide-y" type="number" min="0" value="0"></div>
-      <label for="x-guide-opacity">Transparence du modèle</label><input id="x-guide-opacity" type="range" min="10" max="80" value="35">
-      <button class="large">Afficher aux joueurs</button><button type="button" id="b-guide-off">Masquer le modèle</button>
-    </form>
-    <div id="outil-protection">
-      <h3>Protection d’une œuvre</h3>
-      <div id="protection-owner">
-        <p class="outil-aide">Le propriétaire sélectionne l’œuvre et soumet la demande au vote. Dès qu’un joueur a voté, il peut clôturer; une majorité de « oui » parmi les votants approuve la protection.</p>
-        <div class="col"><button id="b-capture-protection">Proposer une protection</button></div>
-        <div class="col"><button id="b-protection-terminer" data-sur="Confirmer la clôture" hidden>Clôturer le vote</button></div>
-        <form id="f-protection" hidden><label for="x-protection-nom">Nom de l’œuvre</label><input id="x-protection-nom" maxlength="32" required autocomplete="off"><button class="large">Soumettre au vote des joueurs</button></form>
+    <div data-n="2">
+      <div class="joint" id="s-rapide">
+        <button data-a="commencer" id="s-commencer" data-sur="Confirmer le départ">Commencer maintenant</button>
+        <button data-a="pause" id="s-pause">Mettre en pause</button>
+        <button id="b-annonce" aria-expanded="false" aria-controls="f-annonce">Faire une annonce</button>
       </div>
-      <p id="protection-attente"></p>
-      <div class="col"><button id="b-protection-annuler" hidden>Annuler le vote</button></div>
-      <label class="protection-duree" for="x-protection-minutes">Désactivation temporaire (minutes)</label><input id="x-protection-minutes" type="number" min="1" max="1440" value="60">
-      <ul id="protections" class="evts"></ul>
+      <form id="f-annonce" class="joint" hidden><input id="annonce" maxlength="160" required autocomplete="off" aria-label="Annonce à tous les joueurs" placeholder="Fin de la guerre à 21 h"><button class="plein">Envoyer</button></form>
     </div>
+  </div>
+  <div id="volets"><button data-v="evts" aria-pressed="true">Événements</button><button data-v="toile" aria-pressed="false">Toile</button><button data-v="gens" aria-pressed="false">Joueurs</button><button data-v="partie" aria-pressed="false">Partie</button><button data-v="moi" aria-pressed="false" hidden>Exclusif</button></div>
+  <div id="s-corps">
+  <section id="v-evts">
+    <ul id="encours" class="rangs" hidden></ul>
+    <div id="tuiles"></div>
+    <div class="bas-evts">
+      <button class="inter" data-a="auto" id="s-auto"><span>Événements automatiques</span><em></em></button>
+      <form id="f-cadence"><label for="cadence">Un événement au hasard toutes les</label><div class="joint"><input id="cadence" type="number" min="1" max="1440" step="1" value="4" required><i>minutes</i><button>Appliquer</button></div></form>
     </div>
-    <div id="outil-sondage">
-    <h3>Sondage joueurs</h3>
-    <form id="f-sondage">
-      <label for="x-sondage-q">Question</label><input id="x-sondage-q" maxlength="100" required placeholder="Quel dessin doit-on créer ?">
-      <label for="x-sondage-options">Choix (un par ligne, 2 à 5)</label><textarea id="x-sondage-options" rows="4" required placeholder="Logo&#10;Fleur"></textarea>
-      <button class="large">Ouvrir le sondage</button><button type="button" id="b-sondage-close">Fermer le sondage</button>
-    </form>
+  </section>
+
+  <section id="v-toile" hidden>
+    <div class="dedans"><button id="b-effacer">Effacer une zone</button></div>
+    <div data-n="2">
+      <button class="inter" data-a="zone" id="s-zone"><span>Centre confiné<small>Personne ne peut y poser</small></span><em></em></button>
+      <details class="bloc"><summary>Remplir une forme</summary><div class="dedans">
+        <div id="formes" class="joint" role="group" aria-label="Forme">
+          <button type="button" data-forme="rectangle" aria-pressed="true" aria-label="Rectangle"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2z"/></svg></button>
+          <button type="button" data-forme="carre" aria-pressed="false" aria-label="Carré"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg></button>
+          <button type="button" data-forme="cercle" aria-pressed="false" aria-label="Cercle ou ellipse"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></button>
+          <button type="button" data-forme="triangle" aria-pressed="false" aria-label="Triangle"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/></svg></button>
+        </div>
+        <p class="outil-aide">Couleur en main : <b id="x-coul"></b>. Change-la dans la palette, même pendant le tracé.</p>
+        <button id="b-remplir" class="plein">Tracer sur la toile</button>
+        <button id="b-remplir-retour" hidden>Annuler le dernier remplissage</button>
+      </div></details>
+      <details class="bloc" id="outils-dessins"><summary>Dessins modèles</summary><div class="dedans">
+        <p class="outil-aide">Enregistre une zone déjà peinte, puis affiche-la en transparence pour guider les joueurs.</p>
+        <button id="b-capture-dessin">Enregistrer une zone de la toile</button>
+        <form id="f-save-dessin" hidden><label for="x-dessin-nom">Nom du dessin</label><div class="joint"><input id="x-dessin-nom" maxlength="32" required autocomplete="off"><button class="plein">Enregistrer</button></div></form>
+        <ul id="dessins" class="rangs"></ul>
+        <form id="f-guide" hidden>
+          <label for="x-guide-dessin">Modèle à afficher</label><select id="x-guide-dessin"></select>
+          <div class="deux"><span><label for="x-guide-x">Colonne</label><input id="x-guide-x" type="number" min="0" value="0"></span><span><label for="x-guide-y">Ligne</label><input id="x-guide-y" type="number" min="0" value="0"></span></div>
+          <label for="x-guide-opacity">Opacité</label><input id="x-guide-opacity" type="range" min="10" max="80" value="35">
+          <div class="joint"><button type="button" id="b-guide-off">Masquer</button><button class="plein">Afficher aux joueurs</button></div>
+        </form>
+      </div></details>
+      <details class="bloc" id="outil-protection"><summary>Œuvres protégées</summary><div class="dedans">
+        <div id="protection-owner" data-n="3">
+          <p class="outil-aide">Choisis une œuvre et soumets-la au vote. Tu clôtures dès qu’un joueur a voté : une majorité de oui la protège.</p>
+          <button id="b-capture-protection">Proposer une protection</button>
+          <button id="b-protection-terminer" data-sur="Confirmer la clôture" hidden>Clôturer le vote</button>
+          <form id="f-protection" hidden><label for="x-protection-nom">Nom de l’œuvre</label><div class="joint"><input id="x-protection-nom" maxlength="32" required autocomplete="off"><button class="plein">Soumettre au vote</button></div></form>
+        </div>
+        <p id="protection-attente"></p>
+        <button id="b-protection-annuler" hidden>Annuler le vote</button>
+        <ul id="protections" class="rangs"></ul>
+        <label for="x-protection-minutes">Durée d’une désactivation, en minutes</label><input id="x-protection-minutes" type="number" min="1" max="1440" value="60">
+      </div></details>
     </div>
+    <details class="bloc" data-n="3"><summary>Agrandir la toile</summary><div class="dedans">
+      <p id="x-dim"></p>
+      <form id="f-grand">
+        <div class="deux"><span><label for="x-cote">Côté</label><select id="x-cote"><option value="droite">À droite</option><option value="bas">En bas</option></select></span><span><label for="x-taille">Taille</label><select id="x-taille"><option value="25">25 cases</option><option value="50" selected>50 cases</option><option value="100">100 cases</option></select></span></div>
+        <button id="x-grand" class="plein" data-sur="Confirmer l'agrandissement">Agrandir la toile</button>
+      </form>
+    </div></details>
+  </section>
+
+  <section id="v-gens" hidden>
+    <details class="bloc" id="outil-sondage" data-n="2"><summary>Sondage</summary><div class="dedans">
+      <form id="f-sondage">
+        <label for="x-sondage-q">Question</label><input id="x-sondage-q" maxlength="100" required placeholder="Quel dessin doit-on créer ?">
+        <label for="x-sondage-options">Choix, un par ligne, de 2 à 5</label><textarea id="x-sondage-options" rows="3" required placeholder="Logo&#10;Fleur"></textarea>
+        <div class="joint"><button type="button" id="b-sondage-close">Fermer le sondage</button><button class="plein">Ouvrir le sondage</button></div>
+      </form>
+    </div></details>
+    <div id="tri" class="joint" role="group" aria-label="Trier les joueurs"><button data-tri="s" aria-pressed="true">Score</button><button data-tri="n" aria-pressed="false">Pixels posés</button><button data-tri="suspendu" aria-pressed="false">Suspendus</button></div>
     <input id="cherche" type="search" placeholder="Chercher un pseudo" aria-label="Chercher un pseudo" autocomplete="off">
     <ul id="liste"></ul>
     <p id="vide">Aucun joueur pour l'instant.</p>
   </section>
-  <section id="v-moi" hidden>
-    <p id="x-etat"></p>
-    <div class="col"><button data-a="cacher" id="x-cacher" data-sur="Confirmer">Ouvrir à tous</button><button id="x-reveal">Voir l'animation d'ouverture</button></div>
-    <form id="f-texte"><label for="x-texte">Message de la page cachée</label><div><input id="x-texte" maxlength="160" autocomplete="off" placeholder="Ouverture samedi à 21 h"><button>Enregistrer</button></div></form>
-    <h3>Agrandir la toile</h3>
-    <p id="x-dim"></p>
-    <form id="f-grand">
-      <label for="x-cote">Ajouter un morceau</label><select id="x-cote"><option value="droite">À droite</option><option value="bas">En bas</option></select>
-      <label for="x-taille">Taille du morceau</label><select id="x-taille"><option value="25">25 cases</option><option value="50" selected>50 cases</option><option value="100">100 cases</option></select>
-      <button id="x-grand" class="large" data-sur="Confirmer l'agrandissement">Agrandir la toile</button>
+
+  <section id="v-partie" hidden>
+    <div id="p-encours">
+      <button class="inter" data-a="derniereHeure" id="s-derniere-heure"><span>Mode dernière heure<small>Grand compte à rebours chez tous les joueurs</small></span><em></em></button>
+      <div class="dedans">
+        <h3>Temps de la guerre</h3>
+        <div id="t-rapide" class="joint" role="group" aria-label="Ajouter ou retirer du temps"><button data-min="-60">−1 h</button><button data-min="-30">−30 min</button><button data-min="-10">−10 min</button><button data-min="10">+10 min</button><button data-min="30">+30 min</button><button data-min="60">+1 h</button></div>
+        <form id="f-temps"><label for="t-n">Autre durée</label>
+          <div class="joint"><input id="t-n" type="number" min="1" step="1" value="2" required><select id="t-u" aria-label="Unité"><option value="1">minutes</option><option value="60">heures</option><option value="1440" selected>jours</option></select><button value="-1">Retirer</button><button value="1">Ajouter</button></div>
+        </form>
+        <form id="f-fin"><label for="t-fin">Date de fin</label><div class="joint"><input id="t-fin" type="datetime-local" required><button>Appliquer</button></div></form>
+        <form id="f-delai"><label for="d">Attente entre deux pixels, 0 pour aucune</label><div class="joint"><input id="d" type="number" min="0" step="1" required><select id="d-u" aria-label="Unité"><option value="1">secondes</option><option value="60">minutes</option><option value="3600">heures</option></select><button>Appliquer</button></div></form>
+        <button data-a="terminer" id="s-terminer" data-sur="Confirmer la fin">Terminer la guerre</button>
+      </div>
+    </div>
+    <form id="f-guerre" class="dedans"><h3>Nouvelle guerre</h3>
+      <label for="g-debut">Début, vide pour maintenant</label><input id="g-debut" type="datetime-local">
+      <div class="trois"><span><label for="g-jours">Jours</label><input id="g-jours" type="number" min="0" max="90" value="2" required></span><span><label for="g-heures">Heures</label><input id="g-heures" type="number" min="0" max="23" value="0" required></span><span><label for="g-minutes">Minutes</label><input id="g-minutes" type="number" min="0" max="59" value="0" required></span></div>
+      <p id="g-fin"></p>
+      <label for="g">Attente entre deux pixels, 0 pour aucune</label>
+      <div class="joint"><input id="g" type="number" min="0" step="1" value="1" required><select id="g-u" aria-label="Unité"><option value="1">secondes</option><option value="60" selected>minutes</option><option value="3600">heures</option></select></div>
+      <button id="g-lancer" class="plein">Lancer cette guerre</button>
     </form>
-    <h3>Événements exclusifs</h3>
-    <ul id="exclu" class="evts"></ul>
-    <h3>Tes événements</h3>
-    <ul id="modeles" class="evts"></ul>
-    <form id="f-creer">
+    <button class="inter" data-a="simules" id="s-simules"><span>Joueurs simulés<small>Seulement pour les essais</small></span><em></em></button>
+    <details class="bloc" id="actions" open><summary>Dernières actions du staff</summary><ul></ul></details>
+  </section>
+
+  <section id="v-moi" hidden>
+    <div class="dedans">
+      <h3>Ouverture au public</h3>
+      <p id="x-etat"></p>
+      <div class="joint"><button id="x-reveal">Revoir l'animation</button><button data-a="cacher" id="x-cacher" class="plein" data-sur="Confirmer">Ouvrir à tous</button></div>
+      <form id="f-texte"><label for="x-texte">Message de la page d'attente</label><div class="joint"><input id="x-texte" maxlength="160" autocomplete="off" placeholder="Ouverture samedi à 21 h"><button>Enregistrer</button></div></form>
+    </div>
+    <button class="inter" data-a="reserver" id="x-reserver"><span>Commandes réservées<small>Le reste du staff peut seulement modérer</small></span><em></em></button>
+    <button class="inter" id="x-libre"><span>Poser sans attendre<small>Pour toi seulement</small></span><em></em></button>
+    <details class="bloc" id="b-creer"><summary>Créer un événement</summary><form id="f-creer" class="dedans">
       <label for="x-nom">Nom</label><input id="x-nom" maxlength="32" required autocomplete="off" placeholder="Heure dorée">
       <label for="x-mot">Message aux joueurs</label><input id="x-mot" maxlength="110" autocomplete="off" placeholder="Chaque pixel rapporte plus">
-      <label for="x-s">Durée en secondes</label><input id="x-s" type="number" min="5" max="900" value="60" required>
-      <label for="x-vit">Vitesse de pose</label><select id="x-vit"><option value="1">Normale</option><option value="2">2 fois plus vite</option><option value="3">3 fois plus vite</option><option value="5">5 fois plus vite</option><option value="10">10 fois plus vite</option></select>
-      <label for="x-pts">Points en plus par pixel</label><select id="x-pts"><option value="0">Aucun</option><option>1</option><option>2</option><option>5</option><option>10</option></select>
+      <label for="x">Durée, 2 heures au plus</label><div class="joint"><input id="x" type="number" min="1" step="1" value="1" required><select id="x-u" aria-label="Unité"><option value="1">secondes</option><option value="60" selected>minutes</option><option value="3600">heures</option></select></div>
+      <div class="deux"><span><label for="x-vit">Vitesse de pose</label><select id="x-vit"><option value="1">Normale</option><option value="2">2 fois plus vite</option><option value="3">3 fois plus vite</option><option value="5">5 fois plus vite</option><option value="10">10 fois plus vite</option></select></span><span><label for="x-pts">Points en plus</label><select id="x-pts"><option value="0">Aucun</option><option value="1">1 par pixel</option><option value="2">2 par pixel</option><option value="5">5 par pixel</option><option value="10">10 par pixel</option></select></span></div>
       <label class="coche"><input id="x-nuit" type="checkbox"> Plonger la toile dans le noir</label>
-      <button class="large">Créer l'événement</button>
-    </form>
-    <h3>Pouvoirs</h3>
-    <div class="col"><button data-a="reserver" id="x-reserver">Réserver les commandes à toi seul</button><button id="x-libre">Poser sans attendre</button></div>
-    <form id="f-points"><label for="x-dep">Donner ou retirer des points</label><select id="x-dep"><option value="1">Sécurité</option><option value="2">Médical</option><option value="3">Scientifique</option><option value="4">Administratif</option></select><div><input id="x-n" type="number" min="-5000" max="5000" value="100" required aria-label="Nombre de points, négatif pour retirer"><button>Donner</button></div></form>
+      <button class="plein">Créer l'événement</button>
+    </form></details>
   </section>
+  </div>
+  <div id="lance">
+    <div id="l-tete"><i id="l-icone"></i><p><b id="l-nom"></b><small id="l-quoi"></small></p></div>
+    <div id="l-durees" class="joint" role="group" aria-label="Durée"></div>
+    <div id="e-libre" class="joint" hidden><input id="e-n" type="number" min="1" step="1" value="45" aria-label="Durée"><select id="e-u" aria-label="Unité"><option value="1">secondes</option><option value="60">minutes</option><option value="3600">heures</option></select></div>
+    <div class="joint"><button id="l-suppr" data-sur="Confirmer">Supprimer</button><button id="l-viser">Viser sur la toile</button><button id="l-go" class="plein">Lancer</button></div>
+  </div>
 </aside>
 <div id="gomme" hidden><span id="g-texte"></span><button id="g-ok" disabled>Confirmer</button><button id="g-annuler" hidden>Retour</button><button id="g-non">Quitter</button></div>
 
 <div id="info" hidden><i></i><span><b id="in-nom"></b><small id="in-dep"></small></span><button id="in-annule">Annuler ses pixels</button></div>
 <p id="toast" role="status" hidden></p>
 
-<div id="vues">
-  <button id="v-plus" aria-label="Zoomer">+</button>
-  <button id="v-moins" aria-label="Dézoomer">−</button>
-  <button id="v-tout">Toile entière</button>
-  <button id="v-terr" aria-pressed="false">Territoires</button>
-  <button id="v-guide" hidden aria-pressed="true">Modèle</button>
-  <input id="v-guide-opacity" hidden type="range" min="10" max="80" value="35" aria-label="Transparence du modèle">
-  <button id="v-film">Timelapse</button>
-  <button id="v-son" aria-pressed="true">Son activé</button>
-</div>
-
 <footer>
   <div id="etat"><b id="pret">Prêt</b><small id="aide">Choisis une couleur, puis clique sur la toile</small><i id="jauge"></i></div>
+  <div id="main" role="group" aria-label="Couleur choisie">
+    <div id="rouleau" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span aria-live="polite"><b id="ma-nom"></b><small id="ma-rang"></small></span>
+    <button id="ma-haut" aria-label="Couleur précédente, flèche haut" title="Flèche haut">▲</button>
+    <button id="ma-bas" aria-label="Couleur suivante, flèche bas" title="Flèche bas">▼</button>
+  </div>
   <div id="palette" role="group" aria-label="Couleurs"></div>
+  <div id="vues">
+    <button id="v-plus" aria-label="Zoomer">+</button>
+    <button id="v-moins" aria-label="Dézoomer">−</button>
+    <button id="v-tout">Toile entière</button>
+    <button id="v-terr" aria-pressed="false">Mes pixels</button>
+    <button id="v-film">Timelapse</button>
+    <button id="v-son" aria-pressed="true">Son activé</button>
+    <button id="v-top" aria-pressed="false">Classement</button>
+    <button id="v-guide" hidden aria-pressed="true">Modèle</button>
+    <input id="v-guide-opacity" hidden type="range" min="10" max="80" value="35" aria-label="Transparence du modèle">
+  </div>
 </footer>
 
 <div id="attente" hidden><b id="at-titre"></b><span id="at-temps"></span><small id="at-texte"></small></div>
 
 <section id="entree" hidden>
   <form>
-    <div class="haut">
+    <div id="en-bande" aria-hidden="true"></div>
+    <div class="texte">
       <h1>Pixel War</h1>
-      <p>Une seule toile, quatre départements. Pose un pixel, attends, recommence. Celui qui tient le plus de cases à la fin gagne.</p>
+      <p>Une seule toile pour tout le monde. Chaque case que tu tiens vaut un point, jusqu'à ce que quelqu'un la repeigne.</p>
     </div>
-    <fieldset id="choix"><legend>Choisis ton département</legend></fieldset>
-    <div class="bas">
+    <dl><div><dt id="en-nom">Fin dans</dt><dd id="en-temps">--</dd></div><div><dt>Un pixel toutes les</dt><dd id="en-delai">--</dd></div><div><dt>Au classement</dt><dd id="en-joueurs">0</dd></div></dl>
+    <div class="texte">
       <p id="qui"></p>
-      <div><button id="go">Rejoindre la guerre</button><button id="voir" type="button">Regarder sans jouer</button></div>
+      <div class="choix"><button id="go">Rejoindre la guerre</button><button id="voir" type="button">Regarder sans jouer</button></div>
       <small id="err" role="alert"></small>
     </div>
   </form>
@@ -195,18 +237,21 @@
 <section id="film" hidden role="dialog" aria-modal="true" aria-label="Timelapse">
   <div>
     <h2 id="f-titre">La guerre en accéléré</h2>
+    <ol id="f-top" hidden></ol>
     <canvas id="f-toile" width="200" height="200"></canvas>
     <input id="f-pos" type="range" min="0" max="1000" value="0" aria-label="Avancement">
     <div class="actions"><button id="f-jouer">Rejouer</button><button id="f-image">Télécharger l'image</button><button id="f-video">Exporter la vidéo</button><button id="f-fermer">Fermer</button></div>
   </div>
 </section>
+<div id="votes">
 <aside id="sondage" hidden aria-live="polite"><b id="sondage-q"></b><div id="sondage-choix"></div><small id="sondage-resultat"></small></aside>
 <aside id="protection-vote" hidden aria-live="polite"><b id="protection-vote-q"></b><small id="protection-vote-details"></small><div><button id="protection-vote-oui">Oui</button><button id="protection-vote-non">Non</button></div><small id="protection-vote-resultat"></small></aside>
+</div>
 <aside id="derniere-heure" hidden aria-live="polite">
   <div class="dh-entete"><span>ÉVÉNEMENT SPÉCIAL</span><b>DERNIÈRE HEURE</b><strong id="dh-temps">60:00</strong></div>
   <p>Les œuvres protégées résistent aux dégâts des événements. Chaque pixel compte.</p>
   <ol id="dh-equipes"></ol>
 </aside>
-<script src="jeu.js?v=14"></script>
+<script src="jeu.js?v=18"></script>
 </body>
 </html>
