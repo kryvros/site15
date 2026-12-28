@@ -199,12 +199,12 @@ function dessiner() {
   }
   if (etat) { effets(c, maintenant()); if (actif('panne') || actif('perso')?.nuit) nuit(c); }
   if (etat?.protections) for (const p of etat.protections) if (p.active) {
-    const pl = Math.min(p.taille, L - p.x) * z, ph = Math.min(p.taille, HT - p.y) * z;
+    const pl = Math.min(p.w ?? p.taille, L - p.x) * z, ph = Math.min(p.h ?? p.taille, HT - p.y) * z;
     c.fillStyle = 'rgba(110,118,255,.12)'; c.fillRect(ox + p.x * z, oy + p.y * z, pl, ph);
     c.strokeStyle = '#8F96FF'; c.lineWidth = 3; c.strokeRect(ox + p.x * z, oy + p.y * z, pl, ph);
   }
   if (etat?.protectionVote) {
-    const p = etat.protectionVote, sx = ox + p.px * z, sy = oy + p.py * z, pl = Math.min(p.taille, L - p.px) * z, ph = Math.min(p.taille, HT - p.py) * z;
+    const p = etat.protectionVote, sx = ox + p.x * z, sy = oy + p.y * z, pl = p.w * z, ph = p.h * z;
     c.fillStyle = 'rgba(240,168,60,.08)'; c.fillRect(sx, sy, pl, ph);
     c.strokeStyle = '#F0A83C'; c.lineWidth = 3; c.setLineDash([8, 5]); c.strokeRect(sx, sy, pl, ph); c.setLineDash([]);
   }
@@ -556,7 +556,7 @@ function afficherProtectionVote(p) {
   if (!p) return;
   const dejaVote = voteProtection?.id === p.id;
   $('protection-vote-q').textContent = `Protéger « ${p.nom} » ?`;
-  $('protection-vote-details').textContent = `Zone proposée : ${p.taille} × ${p.taille} cases à ${p.px}, ${p.py}.`;
+  $('protection-vote-details').textContent = `Zone proposée : ${p.w} × ${p.h} cases à ${p.x}, ${p.y}.`;
   $('protection-vote-oui').disabled = $('protection-vote-non').disabled = voteProtectionEnCours || !moi || dejaVote;
   $('protection-vote-oui').setAttribute('aria-pressed', !!(dejaVote && voteProtection.oui));
   $('protection-vote-non').setAttribute('aria-pressed', !!(dejaVote && !voteProtection.oui));
@@ -789,7 +789,7 @@ function afficherProtections(l) {
   const u = $('protections');
   u.replaceChildren(...(l || []).map((p) => {
     const li = document.createElement('li'); li.innerHTML = '<div><b></b><small></small></div><button data-off>Pause</button><button data-delete data-sur="Confirmer">Supprimer</button>';
-    li.querySelector('b').textContent = p.nom; li.querySelector('small').textContent = `${p.taille} × ${p.taille} · ${p.active ? 'active' : `inactive${p.reprise ? ` jusqu’à ${new Date(p.reprise).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}`}`;
+    li.querySelector('b').textContent = p.nom; li.querySelector('small').textContent = `${p.w ?? p.taille} × ${p.h ?? p.taille} · ${p.active ? 'active' : `inactive${p.reprise ? ` jusqu’à ${new Date(p.reprise).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}`}`;
     const [off, del] = li.querySelectorAll('button'); off.textContent = p.active ? 'Désactiver' : 'Désactivée'; off.disabled = !p.active; off.onclick = () => ordre('protectionOff', { id: p.id, minutes: +$('x-protection-minutes').value });
     del.onclick = async () => { if (confirme(del)) { await ordre('protectionSupprimer', { id: p.id }); afficherProtections(etat?.protections); } };
     return li;
