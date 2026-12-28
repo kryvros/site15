@@ -199,13 +199,14 @@ function dessiner() {
   }
   if (etat) { effets(c, maintenant()); if (actif('panne') || actif('perso')?.nuit) nuit(c); }
   if (etat?.protections) for (const p of etat.protections) if (p.active) {
-    c.fillStyle = 'rgba(110,118,255,.12)'; c.fillRect(ox + p.x * z, oy + p.y * z, p.taille * z, p.taille * z);
-    c.strokeStyle = '#8F96FF'; c.lineWidth = 3; c.strokeRect(ox + p.x * z, oy + p.y * z, p.taille * z, p.taille * z);
+    const pl = Math.min(p.taille, L - p.x) * z, ph = Math.min(p.taille, HT - p.y) * z;
+    c.fillStyle = 'rgba(110,118,255,.12)'; c.fillRect(ox + p.x * z, oy + p.y * z, pl, ph);
+    c.strokeStyle = '#8F96FF'; c.lineWidth = 3; c.strokeRect(ox + p.x * z, oy + p.y * z, pl, ph);
   }
   if (etat?.protectionVote) {
-    const p = etat.protectionVote, sx = ox + p.px * z, sy = oy + p.py * z;
-    c.fillStyle = 'rgba(240,168,60,.08)'; c.fillRect(sx, sy, p.taille * z, p.taille * z);
-    c.strokeStyle = '#F0A83C'; c.lineWidth = 3; c.setLineDash([8, 5]); c.strokeRect(sx, sy, p.taille * z, p.taille * z); c.setLineDash([]);
+    const p = etat.protectionVote, sx = ox + p.px * z, sy = oy + p.py * z, pl = Math.min(p.taille, L - p.px) * z, ph = Math.min(p.taille, HT - p.py) * z;
+    c.fillStyle = 'rgba(240,168,60,.08)'; c.fillRect(sx, sy, pl, ph);
+    c.strokeStyle = '#F0A83C'; c.lineWidth = 3; c.setLineDash([8, 5]); c.strokeRect(sx, sy, pl, ph); c.setLineDash([]);
   }
   if (gomme && gomme.a) {
     const r = rect();
@@ -283,7 +284,7 @@ vue.onpointerup = vue.onpointercancel = (e) => {
   if (selectionDessin?.pointer === e.pointerId) {
     doigts.delete(e.pointerId); selectionDessin.pointer = null;
     if (e.type === 'pointercancel') { selectionDessin = null; return redessine(); }
-    if (selectionDessin.l > 64 || selectionDessin.h > 64) { selectionDessin = null; dire('Un dessin ne peut pas dépasser 64 × 64 cases.'); return redessine(); }
+    if (dessinSelectionType !== 'protection' && (selectionDessin.l > 64 || selectionDessin.h > 64)) { selectionDessin = null; dire('Un dessin ne peut pas dépasser 64 × 64 cases.'); return redessine(); }
     selectionDessin.x = selectionDessin.x0 ?? selectionDessin.x; selectionDessin.y = selectionDessin.y0 ?? selectionDessin.y;
     panneau(true);
     if (dessinSelectionType === 'protection') { $('f-protection').hidden = false; $('x-protection-nom').focus(); }
