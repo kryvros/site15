@@ -251,8 +251,9 @@ const doigts = new Map(); let depart = null, pince = 0, glisse = false;
 vue.onpointerdown = (e) => {
   try { vue.setPointerCapture(e.pointerId); } catch {}
   if (dessinSelection && e.button === 0) {
-    const p = caseEn(e.clientX, e.clientY); if (!p) return;
-    selectionDessin = { x: p.x, y: p.y, l: 1, h: 1, pointer: e.pointerId }; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); redessine(); return;
+    if (selectionDessin && selectionDessin.pointer !== null) return; // un seul doigt trace le cadre
+    const p = bornee(e);
+    selectionDessin = { x: p.x, y: p.y, l: 1, h: 1, depart: p, pointer: e.pointerId }; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); redessine(); return;
   }
   doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (gomme && doigts.size === 1 && e.button === 0) { gomme.a = gomme.b = bornee(e); gomme.trace = true; texteGomme(); redessine(); return; }
@@ -263,8 +264,8 @@ const ecart = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x
 vue.onpointermove = (e) => {
   const d = doigts.get(e.pointerId);
   if (selectionDessin?.pointer === e.pointerId && d) {
-    const p = caseEn(e.clientX, e.clientY);
-    if (p) { selectionDessin.x0 = Math.min(selectionDessin.x, p.x); selectionDessin.y0 = Math.min(selectionDessin.y, p.y); selectionDessin.l = Math.abs(p.x - selectionDessin.x) + 1; selectionDessin.h = Math.abs(p.y - selectionDessin.y) + 1; }
+    const p = bornee(e), s = selectionDessin, a = s.depart;
+    s.x = Math.min(a.x, p.x); s.y = Math.min(a.y, p.y); s.l = Math.abs(p.x - a.x) + 1; s.h = Math.abs(p.y - a.y) + 1;
     return redessine();
   }
   if (gomme && gomme.trace && d) { gomme.b = bornee(e); texteGomme(); return redessine(); }
@@ -285,7 +286,7 @@ vue.onpointerup = vue.onpointercancel = (e) => {
     doigts.delete(e.pointerId); selectionDessin.pointer = null;
     if (e.type === 'pointercancel') { selectionDessin = null; return redessine(); }
     if (dessinSelectionType !== 'protection' && (selectionDessin.l > 64 || selectionDessin.h > 64)) { selectionDessin = null; dire('Un dessin ne peut pas dépasser 64 × 64 cases.'); return redessine(); }
-    selectionDessin.x = selectionDessin.x0 ?? selectionDessin.x; selectionDessin.y = selectionDessin.y0 ?? selectionDessin.y;
+    dessinSelection = false; // cadre tracé : la toile redevient jouable
     panneau(true);
     if (dessinSelectionType === 'protection') { $('f-protection').hidden = false; $('x-protection-nom').focus(); }
     else { $('f-save-dessin').hidden = false; $('x-dessin-nom').focus(); }
@@ -818,8 +819,8 @@ function montrerModeles() {
   if (choisiEvt.startsWith('m:') && !modeleDe(choisiEvt)) choisirEvt('ruee');
 }
 $('f-texte').onsubmit = (e) => { e.preventDefault(); ordre('texte', { texte: $('x-texte').value }); };
-$('b-capture-dessin').onclick = () => { dessinSelectionType = 'dessin'; dessinSelection = true; selectionDessin = null; $('f-save-dessin').hidden = $('f-protection').hidden = true; panneau(false); dire('Fais glisser sur la toile pour sélectionner le dessin.'); };
-$('b-capture-protection').onclick = () => { dessinSelectionType = 'protection'; dessinSelection = true; selectionDessin = null; $('f-protection').hidden = $('f-save-dessin').hidden = true; panneau(false); dire('Sélectionne l’œuvre à soumettre au vote.'); };
+$('b-capture-dessin').onclick = () => { finMode(); dessinSelectionType = 'dessin'; dessinSelection = true; selectionDessin = null; $('f-save-dessin').hidden = $('f-protection').hidden = true; panneau(false); dire('Fais glisser sur la toile pour sélectionner le dessin.'); };
+$('b-capture-protection').onclick = () => { finMode(); dessinSelectionType = 'protection'; dessinSelection = true; selectionDessin = null; $('f-protection').hidden = $('f-save-dessin').hidden = true; panneau(false); dire('Sélectionne l’œuvre à soumettre au vote.'); };
 $('b-protection-terminer').onclick = (e) => { if (confirme(e.currentTarget)) ordre('protectionTerminer'); };
 $('f-save-dessin').onsubmit = async (e) => {
   e.preventDefault(); if (!selectionDessin) return;
