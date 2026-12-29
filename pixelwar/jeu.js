@@ -13,9 +13,10 @@ const VIDE = 255, CORROMPU = 16;
 const COULEURS = [['#FFFFFF', 'Blanc'], ['#9297A8', 'Gris'], ['#3A3E4B', 'Anthracite'], ['#0E1016', 'Noir'], ['#4FA8F0', 'Bleu'], ['#1F5F9E', 'Bleu foncé'], ['#F2849E', 'Rose'], ['#A93A5C', 'Framboise'],
   ['#5CCFC0', 'Turquoise'], ['#1F7F78', 'Canard'], ['#E3C15C', 'Or'], ['#A6741E', 'Bronze'], ['#6E76FF', 'Indigo Voidline'], ['#A78BFA', 'Lavande'], ['#F0525A', 'Rouge'], ['#4FD895', 'Vert'],
   null, // 16 : case corrompue, jamais une couleur de joueur
-  ['#F5873B', 'Orange'], ['#FFE14A', 'Jaune vif'], ['#F3D3B0', 'Beige'], ['#C68A5E', 'Caramel'], ['#6B432B', 'Marron'], ['#1E6B3C', 'Vert forêt'], ['#A6E04A', 'Citron vert'], ['#6A2FA0', 'Violet'], ['#E04FC8', 'Magenta'], ['#A9DDF7', 'Bleu ciel']];
+  ['#F5873B', 'Orange'], ['#FFE14A', 'Jaune vif'], ['#F3D3B0', 'Beige'], ['#C68A5E', 'Caramel'], ['#6B432B', 'Marron'], ['#1E6B3C', 'Vert forêt'], ['#A6E04A', 'Citron vert'], ['#6A2FA0', 'Violet'], ['#E04FC8', 'Magenta'], ['#A9DDF7', 'Bleu ciel'],
+  ['#D3D6E0', 'Gris clair'], ['#6E1423', 'Bordeaux'], ['#F9C6D3', 'Rose pâle'], ['#FF9E80', 'Saumon'], ['#FFF3C4', 'Crème'], ['#7D8B3A', 'Olive'], ['#B5F2CF', 'Menthe'], ['#14234F', 'Bleu nuit'], ['#1746FF', 'Bleu électrique'], ['#3B1452', 'Prune']];
 // Ordre d'affichage et des flèches : par paires, la teinte claire puis la foncée.
-const ORDRE = [0, 1, 2, 3, 6, 7, 14, 21, 19, 20, 17, 11, 18, 10, 23, 22, 15, 9, 26, 8, 4, 5, 13, 12, 25, 24];
+const ORDRE = [0, 27, 1, 2, 3, 28, 14, 7, 29, 6, 30, 17, 31, 19, 20, 21, 18, 10, 11, 32, 23, 22, 15, 9, 33, 8, 26, 4, 35, 5, 12, 34, 13, 24, 25, 36];
 const estCouleur = (c) => !!COULEURS[c];
 // Les quatre personnages de Site-15 : décor de la page d'attente et de l'ouverture, sans rôle dans le jeu.
 const DECOR = [['securite', '#4FA8F0'], ['medical', '#F2849E'], ['scientifique', '#5CCFC0'], ['administratif', '#E3C15C']];
@@ -1077,7 +1078,7 @@ function jouer() {
   fanim = requestAnimationFrame(pas);
 }
 async function ouvrirFilm() {
-  let b; try { b = await fetch(`${API}/histoire?v=3&passe=${passe}`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }); } catch { return dire('Le serveur ne répond pas.'); }
+  let b; try { b = await fetch(`${API}/histoire?v=4&passe=${passe}`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }); } catch { return dire('Le serveur ne répond pas.'); }
   if (!b.byteLength) return dire('Aucun pixel posé pour l\'instant.');
   film = new Uint8Array(b); fpos = Infinity; $('f-toile').width = L; filmH = $('f-toile').height = HT; $('f-toile').style.aspectRatio = `${L} / ${HT}`;
   const g = etat.top[0], fin = etat.finie && !!g, max = Math.max(1, g?.s || 0);
@@ -1138,7 +1139,7 @@ function recevoir(e) {
 let flux, repriseT, connu = false;
 const octets = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function connecter() {
-  clearTimeout(repriseT); flux = new EventSource(`${API}/flux?v=3${passe ? `&passe=${passe}` : ''}`);
+  clearTimeout(repriseT); flux = new EventSource(`${API}/flux?v=4${passe ? `&passe=${passe}` : ''}`);
   flux.addEventListener('couverte', (m) => couvrir(JSON.parse(m.data).texte));
   flux.addEventListener('tout', (m) => {
     const d = JSON.parse(m.data); if (gomme || cible) finMode(); dimensions(d.l || 200, d.h || 200); toile = octets(d.toile); equipe = octets(d.equipe); zone = d.zone;
