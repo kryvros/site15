@@ -755,6 +755,8 @@
     .console-body, .toast.show{ animation:none; }
   }
   /* ---------- Affiliés ---------- */
+  .assist-frame{ display:block; width:100%; height:calc(100vh - 262px); min-height:460px; border:1px solid var(--line); background:var(--void); }
+  @media (max-width:820px){ .assist-frame{ height:calc(100vh - 290px); min-height:400px; } }
   .nav-pill{ margin-left:auto; min-width:20px; height:20px; padding:0 6px; display:inline-flex; align-items:center; justify-content:center; background:#F0A83C; color:#0A0B0E; font-size:11.5px; font-weight:700; border-radius:0; }
   .aff-flags{ display:flex; flex-wrap:wrap; gap:8px; margin:-4px 0 12px; }
   .aff-flag{ font-size:12.5px; font-weight:600; padding:4px 10px; border:1px solid; }
@@ -1577,6 +1579,7 @@
 
   const ICONS = {
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20H4z"/><path d="M9.5 20v-5.5h5V20"/></svg>',
+    assistance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h16v12h-8.500l-4.500 3.500v-3.500H4z"/><path d="M8 9h8M8 12.500h5"/></svg>',
     audit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17"/><path d="M8 8h8M8 12h8M8 16h4"/><circle cx="17" cy="17" r="0.6"/></svg>',
     dossier: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg>',
     rosters: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.6-1.8 1.8-2.7 3-2.7s2.4.9 3 2.7"/><path d="M14 9h4M14 13h4"/></svg>',
@@ -1601,6 +1604,7 @@
 
   const TAB_META = {
     home: { title: 'Accueil', subtitle: 'Ce qui attend une action : candidatures, incidents, maintenances, articles à relire.' },
+    assistance: { title: 'Assistance', subtitle: 'Demandes des joueurs envoyées à ton équipe : répondre, transmettre, clore.' },
     audit: { title: 'Journal', subtitle: 'Qui a changé quoi et quand dans la console, avec un filtre par membre.' },
     stats: { title: 'Statistiques', subtitle: 'Fréquentation du jeu : pics, heures les plus actives et départements les plus joués (heure de Paris).' },
     replays: { title: 'Replays & rapports', subtitle: "Replays des morts envoyés depuis le jeu (mode modérateur, alertes) et rapports d'expérience des chercheurs." },
@@ -1624,7 +1628,7 @@
   };
 
   const NAV_GROUPS = [
-    { id: 'supervision', title: 'Supervision', tabs: ['home', 'live', 'stats', 'replays'] },
+    { id: 'supervision', title: 'Supervision', tabs: ['home', 'assistance', 'live', 'stats', 'replays'] },
     { id: 'personnel', title: 'Personnel', tabs: ['dossier', 'rosters', 'rosterFind', 'customRosters', 'absences', 'applications', 'funnel', 'affiliates', 'jobs', 'team'] },
     { id: 'moderation', title: 'Modération', tabs: ['sanctions', 'rpbans'] },
     { id: 'evenements', title: 'Événements', tabs: ['animations', 'articles'] },
@@ -1767,6 +1771,7 @@
       </div>`).join('');
     nav.querySelectorAll('.nav-item').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
     if (affPillCount) setAffiliatesPill(affPillCount);
+    setAssistancePill();
     if (activeTab) updateCrumb(activeTab);
   }
   function updateCrumb(tabId) {
@@ -2067,6 +2072,7 @@
   function renderShell() {
     setTimeout(() => startPulse(false), 4000);
     const tabs = ['home'];
+    if (assistTeams().length || context.isOwner) tabs.push('assistance');
     if (context.isAdminAnywhere || context.canManageSanctions) tabs.push('live');
     if (context.isAdminAnywhere || context.canManageSanctions) tabs.push('stats');
     if (context.isAdminAnywhere || context.canManageSanctions) tabs.push('replays');
@@ -2197,6 +2203,7 @@
     else if (tabId === 'status') loadStatusTab();
     else if (tabId === 'home') loadHomeTab();
     else if (tabId === 'audit') loadAuditTab();
+    else if (tabId === 'assistance') loadAssistanceTab();
   }
 
   // -----------------------------------------------------------------
@@ -4690,17 +4697,36 @@
   };
   const affBadgeHtml = (b) => `<span class="aff-badge"><span class="aff-ico" style="--c:${/^#[0-9A-F]{6}$/i.test(b.color) ? b.color : '#6E76FF'}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${AFF_ICONS[b.icon] || AFF_ICONS.star}</svg></span>${escapeHtml(b.label)}</span>`;
 
-  // Pastille du menu : nombre de pages libres en attente de validation
-  function setAffiliatesPill(count) {
-    affPillCount = count || 0;
-    const item = document.querySelector('.nav-item[data-tab="affiliates"]');
+  // Pastille du menu, à droite du nom d'un onglet
+  function setNavPill(tab, count, title) {
+    const item = document.querySelector(`.nav-item[data-tab="${tab}"]`);
     if (!item) return;
     let pill = item.querySelector('.nav-pill');
     if (!count) { pill?.remove(); return; }
     if (!pill) { pill = document.createElement('span'); pill.className = 'nav-pill'; item.append(pill); }
     pill.textContent = String(count);
-    pill.title = `${count} page${count > 1 ? 's' : ''} libre${count > 1 ? 's' : ''} à valider`;
-    pill.setAttribute('aria-label', pill.title);
+    pill.title = title;
+    pill.setAttribute('aria-label', title);
+  }
+  // Nombre de pages libres en attente de validation
+  function setAffiliatesPill(count) {
+    affPillCount = count || 0;
+    setNavPill('affiliates', affPillCount, `${affPillCount} page${affPillCount > 1 ? 's' : ''} libre${affPillCount > 1 ? 's' : ''} à valider`);
+  }
+
+  // -----------------------------------------------------------------
+  // Assistance : la vue d'équipe de /assistance/, intégrée à la console.
+  // Chacun ne voit que les demandes de ses équipes (vérifié par le bot).
+  // -----------------------------------------------------------------
+  const assistTeams = () => (context.assistance && context.assistance.teams) || [];
+  function setAssistancePill() {
+    const n = nfLoaded ? nfItems.filter((i) => i.kind === 'assistance').length : (context.assistance || {}).waiting || 0;
+    setNavPill('assistance', n, `${n} demande${n > 1 ? 's' : ''} en attente`);
+  }
+  function loadAssistanceTab() {
+    document.getElementById('console-body').innerHTML = assistTeams().length
+      ? '<iframe class="assist-frame" src="/assistance/?equipe=1&console=1" title="Demandes d\u2019assistance"></iframe>'
+      : '<div class="center-msg">Tu ne fais partie d\u2019aucune équipe d\u2019assistance. Les conversations sont réservées à l\u2019équipe choisie par le joueur, même pour le owner.</div>';
   }
   async function refreshAffiliatesPill() {
     try { setAffiliatesPill((await apiFetch('/api/admin/affiliates/pending')).count); } catch (e) { /* pastille facultative */ }
@@ -6624,6 +6650,7 @@
     const ids = new Set(nfItems.map((i) => i.id));
     nfSaveSeen(new Set([...seen].filter((k) => ids.has(k))));
     nfBadge();
+    setAssistancePill();
     if (document.querySelector('.nf-panel')) nfRenderPanel();
   }
   function nfRenderPanel() {
@@ -6684,7 +6711,7 @@
     }
     const can = (t) => allowedTabs.includes(t);
     const safe = (p) => p.catch(() => null);
-    const [status, apps, forms, arts, monitor, affPending, audit] = await Promise.all([
+    const [status, apps, forms, arts, monitor, affPending, audit, assist] = await Promise.all([
       safe(apiFetch('/api/status')),
       can('applications') ? safe(apiFetch('/api/admin/applications?status=pending')) : null,
       can('applications') ? safe(apiFetch('/api/admin/forms')) : null,
@@ -6692,6 +6719,7 @@
       can('status') ? safe(apiFetch('/api/admin/status/monitor')) : null,
       can('affiliates') ? safe(apiFetch('/api/admin/affiliates/pending')) : null,
       can('audit') ? safe(apiFetch('/api/admin/audit')) : null,
+      assistTeams().length ? safe(apiFetch('/api/admin/notifications')) : null,
     ]);
     if (!document.body.contains(body) || activeTab !== 'home') return;
 
@@ -6703,6 +6731,11 @@
     const todo = [];
     const cell = (tab, k, v, sub, color) => cells.push(`<button class="hm-cell" data-go="${tab}" style="--c:${color || 'var(--line)'}"><span class="st-k">${escapeHtml(k)}</span><strong>${v}</strong>${sub ? `<small>${sub}</small>` : ''}</button>`);
 
+    if (assist) {
+      const list = (assist.items || []).filter((i) => i.kind === 'assistance');
+      cell('assistance', 'Demandes d\u2019assistance', list.length, list.length ? 'attendent ton équipe' : 'aucune en attente', list.length ? '#F0A83C' : '#4FD895');
+      list.slice(0, 4).forEach((i) => todo.push({ tab: 'assistance', at: i.at, what: i.title, sub: i.sub, tag: 'Assistance' }));
+    }
     if (apps) {
       const list = apps.applications || [];
       const formsById = Object.fromEntries(((forms && forms.forms) || []).map((f) => [f.id, f]));
@@ -7731,7 +7764,7 @@
       return;
     }
 
-    if (!context.isAdminAnywhere && !context.canWriteArticles) { renderForbidden(); return; }
+    if (!context.isAdminAnywhere && !context.canWriteArticles && !assistTeams().length) { renderForbidden(); return; }
 
     renderShell();
   }

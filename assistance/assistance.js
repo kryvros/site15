@@ -1,12 +1,15 @@
 // Page Assistance. L'API et les droits sont dans site15-bot (assistanceRoutes.js).
 //   /assistance/              choix de l'équipe
 //   /assistance/?sujet=cle    nouvelle conversation (aussi au retour de connexion)
+//   /assistance/?equipe=1     demandes reçues par l'équipe (&console=1 : intégrée à /admin/)
 //   /assistance/?ticket=id    conversation, côté joueur ou côté équipe
 (function () {
   'use strict';
   const API = 'https://site15-bot.onrender.com';
   const TOKEN_KEY = 'vs_token';
   const IMG = '/ressources/';
+  const EMBED = new URLSearchParams(location.search).get('console') === '1';
+  if (EMBED) document.documentElement.classList.add('embed');
 
   // Les clés des sujets doivent rester les mêmes que dans assistanceService.js.
   const TEAMS = {
@@ -183,9 +186,9 @@
     if (ticket && role === 'staff') { show('staff'); staffView(); } else { delete $('talk').dataset.team; show('chat'); sceneView(); }
     threadView(force); footView();
   }
-  const url = (q) => `/assistance/${q || ''}`;
+  const url = (q) => `/assistance/${EMBED ? `${q || '?equipe=1'}&console=1` : q || ''}`;
   function go(q, replace) {
-    try { history[replace ? 'replaceState' : 'pushState']({}, '', url(q)); } catch (e) { /* aperçu hors ligne */ }
+    try { history[replace || EMBED ? 'replaceState' : 'pushState']({}, '', url(q)); } catch (e) { /* aperçu hors ligne */ }
   }
   function home(push) {
     nav += 1; ticket = null; subject = null; error();
@@ -220,6 +223,7 @@
     } catch (e) {
       if (n !== nav) return;
       if (e.status === 401) { expired(); return; }
+      if (EMBED) { staffHome(); return; }
       ticket = null; show('home'); homeExtras(); notice(ERRORS[e.code] || ERRORS.network);
     }
   }

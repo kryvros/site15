@@ -46,6 +46,7 @@
       department: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V6.5L12 3l8 3.5V21"/><path d="M9 21v-6h6v6"/></svg>',
       admin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="3.5"/><path d="M10.5 13l8-8M15 8l2 2M18 5l2 2"/></svg>',
       scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 10h8M8 14h5"/></svg>',
+      chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 4.5h16v12h-8.5L7 20v-3.5H4z"/></svg>',
       logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
       caret: '<svg class="auth-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>',
     };
@@ -163,6 +164,11 @@
       if (!res.ok) return;
       const context = await res.json();
       const slot = document.getElementById('auth-admin-slot');
+      const help = context.assistance;
+      if (help && help.teams.length && slot) {
+        const n = Number(help.waiting) || 0;
+        slot.insertAdjacentHTML('afterbegin', `<a href="/assistance/?equipe=1" role="menuitem">${icon('chat')} ${EN ? 'Support requests' : 'Demandes reçues'}${n ? ` (${n})` : ''}</a>`);
+      }
       if (context.isAdminAnywhere && slot) {
         slot.insertAdjacentHTML('afterbegin', `<a href="/admin/" role="menuitem">${icon('admin')} Admin</a>`);
       }
