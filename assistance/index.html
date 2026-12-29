@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<script src="/assets/gban-guard.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assistance · Voidline Studio</title>
+<meta name="description" content="Écrivez à l'équipe de Voidline Studio : direction RH, modération, animation ou support technique. Réponse sur le site.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Voidline Studio">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://voidline-studio.com/assistance/">
+<meta property="og:title" content="Assistance · Voidline Studio">
+<meta property="og:description" content="Écrivez à la direction RH, à la modération, à l'animation ou au support technique.">
+<meta property="og:image" content="https://voidline-studio.com/ressources/og-voidline.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0A0B0E">
+<link rel="canonical" href="https://voidline-studio.com/assistance/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://site15-bot.onrender.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/ressources/voidline.ico" type="image/x-icon">
+<link rel="stylesheet" href="/assets/vl-base.css">
+<link rel="stylesheet" href="assistance.css">
+</head>
+<body>
+<header>
+  <div class="wrap nav-inner">
+    <a href="/" class="wordmark"><img src="/ressources/voidline-logo-white-96.png" width="28" height="24" alt="" aria-hidden="true">Voidline Studio</a>
+    <nav aria-label="Navigation principale">
+      <ul>
+        <li><a href="/#projets">Projets</a></li>
+        <li><a href="/#studio">Le studio</a></li>
+        <li><a href="/#recrutement">Recrutement</a></li>
+        <li><a href="/articles/">Articles</a></li>
+        <li><a href="/affiliation/">Affiliation</a></li>
+        <li><a href="/assistance/" aria-current="page">Assistance</a></li>
+      </ul>
+    </nav>
+    <div class="auth-menu" id="auth-menu"></div>
+  </div>
+</header>
+
+<main>
+  <div id="home">
+    <div class="intro">
+      <h1>À qui voulez-vous parler ?</h1>
+      <p>Choisissez une équipe et un sujet. Seule cette équipe lira votre message.</p>
+      <button class="btn btn-ghost" id="to-staff" type="button" hidden>Demandes de l'équipe<b id="staff-n" hidden></b></button>
+    </div>
+    <section id="mine" aria-label="Vos conversations" hidden></section>
+    <div class="teams" id="teams"></div>
+  </div>
+
+  <div id="chat" hidden>
+    <aside class="scene" id="scene"></aside>
+    <section class="talk" id="talk" aria-label="Conversation">
+      <div class="thread" id="thread" role="log" aria-live="polite" tabindex="0"></div>
+      <p class="err" id="err" role="alert" hidden></p>
+      <form class="comp" id="comp">
+        <textarea id="text" rows="1" maxlength="2000" aria-label="Votre message" placeholder="Écrivez votre message"></textarea>
+        <button type="submit" aria-label="Envoyer" id="send"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="foot" id="foot" hidden></div>
+    </section>
+  </div>
+
+  <div id="staff" hidden>
+    <aside class="inbox">
+      <div class="inbox-head">
+        <div><h1>Demandes</h1><button class="link" type="button" data-home>Retour</button></div>
+        <div class="seg" id="seg"></div>
+      </div>
+      <div class="items" id="items"></div>
+    </aside>
+    <div class="desk">
+      <div class="desk-top" id="desk-top" hidden></div>
+      <div class="desk-talk" id="desk-talk"></div>
+    </div>
+  </div>
+</main>
+
+<script src="/assets/auth-menu.js"></script>
+<script src="assistance.js"></script>
+</body>
+</html>
