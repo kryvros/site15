@@ -203,6 +203,10 @@ function dessiner() {
     c.fillStyle = 'rgba(110,118,255,.12)'; c.fillRect(ox + p.x * z, oy + p.y * z, pl, ph);
     c.strokeStyle = '#8F96FF'; c.lineWidth = 3; c.strokeRect(ox + p.x * z, oy + p.y * z, pl, ph);
   }
+  if (etat?.boucliers) for (const p of etat.boucliers) if (p.fin > maintenant()) {
+    const w = (2 * p.r + 1) * z, m = p.id === moi?.id; c.strokeStyle = '#08090C'; c.lineWidth = 5; c.strokeRect(ox + (p.x - p.r) * z, oy + (p.y - p.r) * z, w, w);
+    c.strokeStyle = m ? '#E3C15C' : '#A2A7B8'; c.lineWidth = 2; c.strokeRect(ox + (p.x - p.r) * z, oy + (p.y - p.r) * z, w, w);
+  }
   if (etat?.protectionVote) {
     const p = etat.protectionVote, sx = ox + p.x * z, sy = oy + p.y * z, pl = p.w * z, ph = p.h * z;
     c.fillStyle = 'rgba(240,168,60,.08)'; c.fillRect(sx, sy, pl, ph);
@@ -233,12 +237,14 @@ function dessiner() {
   }
   if (curseur && !gomme) {
     // Gros pinceau : le curseur couvre 3 × 3 cases. Miroir : son reflet est montré en face.
-    const gros = actif('pinceau') ? 3 : 1, t = Math.max(z * gros, 6), d = (t - z) / 2, px = ox + curseur.x * z, py = oy + curseur.y * z;
+    const arme = sac?.arme?.type, gros = actif('pinceau') || arme === 'pinceau' ? 3 : 1, t = Math.max(z * gros, 6), d = (t - z) / 2, px = ox + curseur.x * z, py = oy + curseur.y * z;
     if (moi && !bloquee(curseur) && !gelee(curseur) && !actif('arret')) {
       c.fillStyle = COULEURS[actif('folie') ? ORDRE[Math.floor(Date.now() / 140) % ORDRE.length] : couleur][0]; c.globalAlpha = Date.now() < pret ? .45 : 1; c.fillRect(px - d, py - d, t, t);
+      if (arme === 'bombe') for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= 10 && (a || b)) c.fillRect(px + a * z, py + b * z, z + .5, z + .5);
       if (actif('miroir')) { c.globalAlpha = .5; c.fillRect(ox + (L - 1 - curseur.x) * z - d, py - d, t, t); }
       c.globalAlpha = 1;
     }
+    if (arme === 'bouclier') { c.strokeStyle = '#E3C15C'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(px - 4 * z, py - 4 * z, 9 * z, 9 * z); c.setLineDash([]); }
     c.strokeStyle = '#08090C'; c.lineWidth = 4; c.strokeRect(px - d, py - d, t, t);
     c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(px - d, py - d, t, t);
   }
@@ -363,6 +369,7 @@ async function poser(p) {
   if (gelee(p)) return dire('Cette zone est gelée.');
   if (Date.now() < pret) return dire(`Encore ${attente(pret - Date.now())} à attendre.`);
   enCours = true; const r = await envoyer('/poser', { i: p.y * L + p.x, c: couleur, l: L }); enCours = false;
+  if (r.sac) recevoirSac(r.sac);
   if (r.attente) { pret = Date.now() + r.attente; delai = r.ok ? r.attente : delai; }
   if (r.code === 401) { moi = null; deconnecte(); return entrer(); }
   if (!r.ok) return dire(r.erreur || 'Le pixel n\'a pas été posé.');
@@ -422,6 +429,9 @@ const ICONES = {
   negatif: ['######.....', '#####......', '######.###.', '###..#.#.#.', '###..#.###.', '######.....', '###..#.###.', '###..#.#.#.', '######.###.', '#####......', '######.....'],
   arret: ['...........', '.###...###.', '.###...###.', '.###...###.', '.###...###.', '.###...###.', '.###...###.', '.###...###.', '.###...###.', '.###...###.', '...........'],
   tsunami: ['.....####..', '...#######.', '..####...##', '.####.....#', '.###.......', '####.......', '####.....#.', '#####...###', '###########', '###########', '###########'],
+  coin: ['...#####...', '..#######..', '.###...###.', '###..#..###', '###.#######', '###.#######', '###.#######', '###..#..###', '.###...###.', '..#######..', '...#####...'],
+  recharge: ['...####..#.', '..######.#.', '.##...####.', '##.....###.', '##....####.', '##.........', '##.......##', '##.......##', '.##.....##.', '..#######..', '...#####...'],
+  bouclier: ['.....#.....', '..#######..', '###########', '#####.#####', '#####.#####', '###.....###', '#####.#####', '.####.####.', '..#######..', '...#####...', '.....#.....'],
   strategique: ['.#.........', '.########..', '.########..', '.######....', '.########..', '.########..', '.#.........', '.#.........', '.#.........', '###........', '...........'],
 };
 const icone = (t) => `<svg viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true">${ICONES[t].map((l, y) => [...l].map((q, x) => (q === '#' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('')).join('')}</svg>`;
@@ -468,6 +478,7 @@ async function identifier() {
 $('b-connexion').onclick = connexion; $('voir').onclick = () => { $('entree').hidden = true; };
 function installer(j) {
   moi = j; pret = Date.now() + j.attente; 
+  if (j.sac) { sac = null; recevoirSac(j.sac); chargerBoutique(); }
   $('entree').hidden = true; classement(); afficherSondage(etat && etat.sondage); afficherProtectionVote(etat && etat.protectionVote);
 }
 $('v-guide').onclick = () => { guideVisible = !guideVisible; $('v-guide').setAttribute('aria-pressed', guideVisible); redessine(); };
@@ -595,7 +606,54 @@ function classement() {
   $('rang').replaceChildren(...quatre.map((q) => ligneTop(q, max))); $('dh-equipes').replaceChildren(...quatre.map((q) => ligneTop(q, max)));
   if (!$('top').hidden) $('top-liste').replaceChildren(...(dix.length ? dix.map((q) => ligneTop(q, max)) : [ligneTop()]));
 }
-$('v-top').onclick = () => { $('top').hidden = !$('top').hidden; $('v-top').setAttribute('aria-pressed', !$('top').hidden); classement(); };
+// La colonne de droite montre une seule chose à la fois : le classement ou la boutique.
+function colonne(id) {
+  for (const [s, b] of [['top', 'v-top'], ['boutique', 'v-boutique']]) { $(s).hidden = s !== id; $(b).setAttribute('aria-pressed', s === id); }
+  classement(); afficherBoutique();
+}
+$('v-top').onclick = () => colonne($('top').hidden ? 'top' : '');
+$('v-boutique').onclick = () => { const o = $('boutique').hidden; localStorage.setItem('pw-boutique', o ? '1' : '0'); colonne(o ? 'boutique' : ''); if (o) chargerBoutique(); };
+
+/* Boutique : les coins viennent des événements. Le serveur tient les comptes, la page affiche. */
+let sac = null, articles = [], turboFin = 0, achat = false;
+const coins = (n) => `<span class="coins">${icone('coin')}${nb(n)}</span>`;
+function recevoirSac(s) {
+  const plus = sac ? s.coins - sac.coins : 0; sac = s; turboFin = Date.now() + s.turbo;
+  $('v-coins').innerHTML = $('bq-solde').innerHTML = coins(s.coins);
+  if (plus > 0) { $('v-boutique').querySelector('.plus')?.remove(); const p = document.createElement('span'); p.className = 'plus'; p.textContent = `+${plus}`; p.onanimationend = () => p.remove(); $('v-boutique').append(p); }
+  afficherBoutique(); redessine();
+}
+async function chargerBoutique() {
+  const r = await envoyer('/boutique'); if (!r.ok || !moi) return;
+  if (!articles.length) {
+    articles = r.articles;
+    $('bq-aide').textContent = `Pose des pixels pendant un événement pour gagner jusqu'à ${r.regles.plafond} coins. Un défi gagné en rapporte ${r.regles.victoire} de plus.`;
+    $('bq-liste').replaceChildren(...articles.map((a) => {
+      const li = document.createElement('li'); li.innerHTML = `<button data-id="${a.id}">${icone({ turbo: 'ruee', bombe: 'peinture' }[a.id] || a.id)}<span><b>${a.nom}</b><small></small></span>${coins(a.prix)}</button>`;
+      li.firstChild.onclick = () => acheter(a); return li;
+    }));
+    $('v-boutique').hidden = false; taille();
+    if (!tel() && !mCouche.matches && localStorage.getItem('pw-boutique') !== '0' && $('top').hidden) colonne('boutique');
+  }
+  recevoirSac(r.sac);
+}
+function afficherBoutique() {
+  if ($('boutique').hidden || !sac) return;
+  const ferme = !etat?.existe || !etat.commencee || etat.finie || !!etat.pause;
+  for (const li of $('bq-liste').children) {
+    const b = li.firstChild, a = articles.find((q) => q.id === b.dataset.id), arme = sac.arme?.type === a.id, turbo = a.id === 'turbo' && turboFin > Date.now(), manque = a.prix - sac.coins;
+    const t = arme ? (a.id === 'pinceau' ? `Prêt, encore ${sac.arme.n} pixel${sac.arme.n > 1 ? 's' : ''}` : 'Prêt, pose ton prochain pixel') : turbo ? `Actif, encore ${duree(turboFin - Date.now())}`
+      : ferme ? 'Boutique fermée pour l\'instant' : manque > 0 ? `Il te manque ${manque} coin${manque > 1 ? 's' : ''}` : a.charges && sac.arme ? 'Utilise d\'abord ton achat en cours' : a.id === 'recharge' && Date.now() >= pret ? 'À utiliser pendant ton attente' : a.quoi;
+    b.classList.toggle('actif', arme || turbo); b.disabled = achat || t !== a.quoi; b.title = a.quoi;
+    const s = b.querySelector('small'); if (s.textContent !== t) s.textContent = t;
+  }
+}
+async function acheter(a) {
+  if (achat) return; achat = true; afficherBoutique();
+  const r = await envoyer('/acheter', { article: a.id }); achat = false;
+  if (r.ok) { pret = Date.now() + r.attente; recevoirSac(r.sac); dire(a.charges ? `${a.nom} : clique sur la toile pour l'utiliser.` : a.id === 'turbo' ? 'Turbo actif pour 5 minutes.' : 'Tu peux poser un pixel.'); }
+  else { afficherBoutique(); dire(r.erreur || 'L\'achat n\'a pas marché.'); }
+}
 // Hors des dix premiers, ma place n'est pas dans le direct : je la demande de temps en temps.
 setInterval(async () => {
   if (!moi || document.hidden || !etat?.existe || etat.finie || etat.top.some((q) => q.id === moi.id)) return;
@@ -632,7 +690,7 @@ function horloge() {
   $('pret').textContent = !etat.existe ? 'Fermé' : avant ? 'Bientôt' : etat.finie ? 'Terminé' : etat.pause ? 'En pause' : actif('arret') ? 'Temps arrêté' : a > 0 ? attente(a) : 'Prêt';
   $('aide').textContent = !etat.existe ? 'Aucune guerre en cours' : avant ? 'La toile ouvre au début de la guerre' : etat.finie ? 'Regarde le timelapse' : etat.pause ? 'Le staff a mis la partie en pause' : actif('arret') ? 'Personne ne peut poser' : a > 0 ? 'avant ton prochain pixel' : moi && moi.n ? `${nb(moi.n)} pixel${moi.n > 1 ? 's' : ''} posé${moi.n > 1 ? 's' : ''}` : 'Choisis une couleur, puis clique sur la toile';
   $('jauge').style.transform = `scaleX(${a > 0 ? 1 - Math.min(1, a / delai) : 1})`;
-  afficherDerniereHeure(); infosEntree(); alertes(); if (!$('staff').hidden) panneauStaff();
+  afficherDerniereHeure(); infosEntree(); alertes(); afficherBoutique(); if (!$('staff').hidden) panneauStaff();
 }
 setInterval(() => { horloge(); }, 200);
 function alertes() {
@@ -1101,7 +1159,7 @@ function connecter() {
   flux.addEventListener('etat', (m) => recevoir(JSON.parse(m.data)));
   flux.addEventListener('bouge', (m) => { const d = JSON.parse(m.data), e = actif(d.type); if (e) { Object.assign(e, d); redessine(); } });
   flux.addEventListener('impact', (m) => { chocs.push({ ...JSON.parse(m.data), t: performance.now() }); redessine(); });
-  flux.addEventListener('annonce', (m) => annonce(JSON.parse(m.data)));
+  flux.addEventListener('annonce', (m) => { const a = JSON.parse(m.data); annonce(a); if (a.genre === 'gain' && moi) chargerBoutique(); }); // j'ai peut-être gagné des coins
   flux.addEventListener('recharger', () => setTimeout(() => location.reload(), Math.random() * 1500));
   // Coupure (mise à jour du bot, réseau) : on se rebranche, la toile est renvoyée en entier.
   flux.onerror = () => { flux.close(); dire('Connexion perdue, nouvelle tentative…'); clearTimeout(repriseT); repriseT = setTimeout(connecter, 2000 + Math.random() * 3000); };

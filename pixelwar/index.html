@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <canvas id="vue" tabindex="0" aria-label="Toile de 200 sur 200 pixels. Flèches haut et bas pour changer de couleur, ZQSD ou Maj et flèches pour déplacer le curseur, Entrée pour poser."></canvas>
@@ -35,6 +35,11 @@
 <aside id="cote">
   <div id="alertes"></div>
   <section id="top" hidden aria-label="Classement"><b>Classement</b><ol id="top-liste"></ol></section>
+  <section id="boutique" hidden aria-label="Boutique">
+    <div id="bq-tete"><b>Boutique</b><span id="bq-solde"></span></div>
+    <ul id="bq-liste"></ul>
+    <p id="bq-aide"></p>
+  </section>
 </aside>
 
 <aside id="staff" hidden aria-label="Panneau staff">
@@ -202,6 +207,7 @@
     <button id="v-film">Timelapse</button>
     <button id="v-son" aria-pressed="true">Son activé</button>
     <button id="v-top" aria-pressed="false">Classement</button>
+    <button id="v-boutique" hidden aria-pressed="false" aria-controls="boutique">Boutique<span id="v-coins"></span></button>
     <button id="v-guide" hidden aria-pressed="true">Modèle</button>
     <input id="v-guide-opacity" hidden type="range" min="10" max="80" value="35" aria-label="Transparence du modèle">
   </div>
@@ -252,6 +258,6 @@
   <p>Les œuvres protégées résistent aux dégâts des événements. Chaque pixel compte.</p>
   <ol id="dh-equipes"></ol>
 </aside>
-<script src="jeu.js?v=21"></script>
+<script src="jeu.js?v=22"></script>
 </body>
 </html>
