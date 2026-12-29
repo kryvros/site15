@@ -69,7 +69,7 @@
   let role = 'player';
   let mine = [];
   let staffOf = [];
-  let owner = false;     // peut supprimer un ticket ; ne lit pas ceux des autres équipes
+  let owner = false;     // accès à toutes les équipes, et peut supprimer un ticket
   let inbox = null;
   let filter = 'recu';
   let shown = 0;        // messages déjà affichés, pour n'animer que les nouveaux
@@ -112,7 +112,7 @@
   function threadView(force) {
     const el = $('thread');
     if (ticket && role === 'owner') {
-      el.innerHTML = `<div class="start"><h2>Conversation réservée</h2><p>Seuls le joueur et l'équipe ${TEAMS[ticket.team].name} lisent ces messages. En tant que owner, vous pouvez supprimer le ticket.</p></div>`;
+      el.innerHTML = `<div class="start"><h2>C'est votre propre ticket.</h2><p>Lisez-le et répondez-y depuis la page Assistance du site. Ici, vous pouvez le supprimer.</p></div>`;
       shown = 0;
       return;
     }
@@ -125,7 +125,7 @@
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     const team = TEAMS[ticket.team].name;
     let last = '';
-    el.innerHTML = `<p class="sys">${role === 'player' ? `Seule l'équipe ${team} lit cette conversation.` : 'Le joueur voit le nom de l\'équipe, pas le vôtre.'}</p>` + ticket.messages.map((m, i) => {
+    el.innerHTML = `<p class="sys">${role === 'player' ? `Seuls l'équipe ${team} et les responsables du studio peuvent lire cette conversation.` : 'Le joueur voit le nom de l\'équipe, pas le vôtre.'}</p>` + ticket.messages.map((m, i) => {
       const fresh = shown && i >= shown ? ' fresh' : '';
       if (m.from === 'sys') { last = ''; return `<p class="sys">${esc(m.text)}</p>`; }
       const out = m.from === role;

@@ -4716,8 +4716,7 @@
 
   // -----------------------------------------------------------------
   // Assistance : la vue d'équipe de /assistance/, intégrée à la console.
-  // Chacun ne lit que les demandes de ses équipes (vérifié par le bot) ; un owner
-  // voit aussi les autres dans la liste, sans leur contenu, pour les supprimer.
+  // Chacun ne voit que les demandes de ses équipes, un owner les voit toutes (vérifié par le bot).
   // -----------------------------------------------------------------
   const assistTeams = () => (context.assistance && context.assistance.teams) || [];
   function setAssistancePill() {
