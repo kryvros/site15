@@ -128,6 +128,14 @@ svg.i{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8
 .desk-top p{ font-size:14px; color:var(--dim); line-height:1.4; }
 .desk-top select{ min-height:46px; max-width:100%; padding:0 14px; border:1px solid var(--line); border-radius:0; background:var(--void); color:var(--ink); font:500 16px Inter,sans-serif; }
 .desk-talk{ flex:1; min-height:0; display:grid; }
+.t-btn.danger{ background:var(--bad); color:#fff; }
+.t-btn.danger.line{ background:none; color:#ff8a8d; }
+.t-btn.danger.line:hover{ border-color:var(--bad); }
+#del{ margin:auto; width:min(440px,calc(100% - 32px)); padding:28px; border:1px solid #434858; border-radius:0; background:var(--panel); color:var(--ink); }
+#del::backdrop{ background:rgba(5,6,9,.78); }
+#del h2{ font-size:24px; }
+#del p{ margin:12px 0 24px; color:var(--dim); }
+#del div{ display:flex; justify-content:flex-end; gap:10px; }
 .none{ place-self:center; color:var(--dim); padding:40px 24px; text-align:center; }
 
 /* Dans la console d'administration, sans en-tête ni bouton de retour */

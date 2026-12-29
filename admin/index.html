@@ -4716,7 +4716,8 @@
 
   // -----------------------------------------------------------------
   // Assistance : la vue d'équipe de /assistance/, intégrée à la console.
-  // Chacun ne voit que les demandes de ses équipes (vérifié par le bot).
+  // Chacun ne lit que les demandes de ses équipes (vérifié par le bot) ; un owner
+  // voit aussi les autres dans la liste, sans leur contenu, pour les supprimer.
   // -----------------------------------------------------------------
   const assistTeams = () => (context.assistance && context.assistance.teams) || [];
   function setAssistancePill() {
@@ -4724,9 +4725,7 @@
     setNavPill('assistance', n, `${n} demande${n > 1 ? 's' : ''} en attente`);
   }
   function loadAssistanceTab() {
-    document.getElementById('console-body').innerHTML = assistTeams().length
-      ? '<iframe class="assist-frame" src="/assistance/?equipe=1&console=1" title="Demandes d\u2019assistance"></iframe>'
-      : '<div class="center-msg">Tu ne fais partie d\u2019aucune équipe d\u2019assistance. Les conversations sont réservées à l\u2019équipe choisie par le joueur, même pour le owner.</div>';
+    document.getElementById('console-body').innerHTML = '<iframe class="assist-frame" src="/assistance/?equipe=1&console=1" title="Demandes d\u2019assistance"></iframe>';
   }
   async function refreshAffiliatesPill() {
     try { setAffiliatesPill((await apiFetch('/api/admin/affiliates/pending')).count); } catch (e) { /* pastille facultative */ }

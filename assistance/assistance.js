@@ -49,11 +49,11 @@
     return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, ${time}`;
   }
 
-  async function api(path, body) {
+  async function api(path, body, full) {
     let res;
     try {
-      res = await fetch(`${API}/api/assistance/tickets${path}`, {
-        method: body ? 'POST' : 'GET',
+      res = await fetch(full ? `${API}${path}` : `${API}/api/assistance/tickets${path}`, {
+        method: full || (body ? 'POST' : 'GET'),
         headers: { Authorization: `Bearer ${token()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
@@ -69,6 +69,7 @@
   let role = 'player';
   let mine = [];
   let staffOf = [];
+  let owner = false;     // peut supprimer un ticket ; ne lit pas ceux des autres équipes
   let inbox = null;
   let filter = 'recu';
   let shown = 0;        // messages déjà affichés, pour n'animer que les nouveaux
@@ -94,7 +95,7 @@
   function homeExtras() {
     $('mine').hidden = !mine.length;
     $('mine').innerHTML = mine.map((t) => `<button type="button" data-ticket="${esc(t.id)}" data-team="${esc(t.team)}">${TEAMS[t.team] ? face(t.team) : ''}<strong>${esc(subjectName(t.subject))}</strong><span>${t.status === 'clos' ? 'Close. ' : ''}${esc(t.last)}</span>${t.unread ? '<b class="new">Réponse</b>' : ''}</button>`).join('');
-    $('to-staff').hidden = !staffOf.length;
+    $('to-staff').hidden = !staffOf.length && !owner;
     const n = (inbox || []).filter((t) => t.status === 'recu').length;
     $('staff-n').hidden = !n; $('staff-n').textContent = n;
   }
@@ -110,6 +111,11 @@
   }
   function threadView(force) {
     const el = $('thread');
+    if (ticket && role === 'owner') {
+      el.innerHTML = `<div class="start"><h2>Conversation réservée</h2><p>Seuls le joueur et l'équipe ${TEAMS[ticket.team].name} lisent ces messages. En tant que owner, vous pouvez supprimer le ticket.</p></div>`;
+      shown = 0;
+      return;
+    }
     if (!ticket) {
       const s = TEAMS[TEAM_OF[subject]].subjects[subject];
       el.innerHTML = `<div class="start"><h2>${s.length > 1 ? 'Expliquez-nous.' : 'Quelle est votre question ?'}</h2><p>Donnez le plus de détails possible : date, pseudo, lien vers une capture ou une vidéo.</p>${s.slice(1).map((x) => `<button type="button" data-fill>${x}${arrow}</button>`).join('')}</div>`;
@@ -134,8 +140,9 @@
     const foot = $('foot');
     const logged = !!token();
     const closed = ticket && ticket.status === 'clos';
-    $('comp').hidden = !logged || closed;
-    foot.hidden = logged && !closed;
+    const locked = logged && role === 'owner' && !!ticket;
+    $('comp').hidden = !logged || closed || locked;
+    foot.hidden = locked || (logged && !closed);
     if (!logged) {
       const back = `/assistance/${subject ? `?sujet=${subject}` : location.search}`;
       foot.innerHTML = `<span>Connectez-vous pour envoyer votre message et recevoir la réponse.</span><a class="t-btn" href="${API}/auth/discord/login?return_to=${encodeURIComponent(back)}">Se connecter avec Discord</a>`;
@@ -161,12 +168,12 @@
     top.hidden = !ticket;
     if (ticket) {
       top.dataset.team = ticket.team; $('talk').dataset.team = ticket.team;
-      const key = ticket.id + ticket.status + ticket.team;
+      const key = ticket.id + ticket.status + ticket.team + role + owner;
       if (top.dataset.key !== key) {
         top.dataset.key = key;
         top.innerHTML = `<button class="back only-m" type="button" data-inbox aria-label="Retour aux demandes">${backIcon}</button><div><h2>${esc(ticket.username)}</h2><p>${esc(subjectName(ticket.subject))}. ID Discord ${esc(ticket.discordId)}</p></div>
-          <select id="move" aria-label="Transmettre à une autre équipe"><option value="">Transmettre à</option>${Object.entries(TEAMS).filter(([k]) => k !== ticket.team).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('')}</select>
-          ${ticket.status === 'recu' ? '<button class="t-btn" type="button" data-status="cours">Prendre en charge</button>' : ''}${ticket.status !== 'clos' ? '<button class="t-btn line" type="button" data-status="clos">Clore</button>' : ''}`;
+          ${role === 'owner' ? '' : `<select id="move" aria-label="Transmettre à une autre équipe"><option value="">Transmettre à</option>${Object.entries(TEAMS).filter(([k]) => k !== ticket.team).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('')}</select>`}
+          ${role === 'owner' ? '' : ticket.status === 'recu' ? '<button class="t-btn" type="button" data-status="cours">Prendre en charge</button>' : ''}${role !== 'owner' && ticket.status !== 'clos' ? '<button class="t-btn line" type="button" data-status="clos">Clore</button>' : ''}${owner ? '<button class="t-btn line danger" type="button" data-del="ask">Supprimer</button>' : ''}`;
       }
     }
   }
@@ -183,7 +190,7 @@
   }
   const current = () => ['home', 'chat', 'staff'].find((v) => !$(v).hidden);
   function paint(force) {
-    if (ticket && role === 'staff') { show('staff'); staffView(); } else { delete $('talk').dataset.team; show('chat'); sceneView(); }
+    if (ticket && role !== 'player') { show('staff'); staffView(); } else { delete $('talk').dataset.team; show('chat'); sceneView(); }
     threadView(force); footView();
   }
   const url = (q) => `/assistance/${EMBED ? `${q || '?equipe=1'}&console=1` : q || ''}`;
@@ -206,20 +213,21 @@
     if (push) go('?equipe=1');
     show('staff'); staffView(); refresh();
   }
-  async function load(id, push) {
+  async function load(id, push, manage) {
     const n = (nav += 1);
     if (push) go(`?ticket=${encodeURIComponent(id)}`);
     error();
     try {
-      const data = await api(`/${encodeURIComponent(id)}`);
+      const data = await api(`/${encodeURIComponent(id)}${manage ? '?equipe=1' : ''}`);
       if (n !== nav) return;
+      owner = !!data.owner;
       const changed = !ticket || ticket.id !== data.ticket.id;
       ticket = data.ticket; role = data.role; subject = null;
       if (changed) { shown = 0; $('text').value = ''; fit(); }
       [mine, inbox || []].forEach((l) => l.forEach((t) => { if (t.id === id) t.unread = false; }));
-      if (role === 'staff') filter = ticket.status;
+      if (role !== 'player') filter = ticket.status;
       paint(true);
-      if (role === 'staff' && !inbox) refresh();
+      if (role !== 'player' && !inbox) refresh();
     } catch (e) {
       if (n !== nav) return;
       if (e.status === 401) { expired(); return; }
@@ -233,7 +241,7 @@
   }
   function expired() {
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignoré */ }
-    mine = []; staffOf = [];
+    mine = []; staffOf = []; owner = false;
     if (subject) footView(); else loginWall();
   }
   // Lien reçu en MP alors qu'on n'est pas connecté : on revient dessus après la connexion.
@@ -250,8 +258,8 @@
     if (!token()) return;
     try {
       const data = await api('');
-      mine = data.tickets; staffOf = data.staffOf;
-      if (staffOf.length) inbox = (await api('?equipe=1')).tickets;
+      mine = data.tickets; staffOf = data.staffOf; owner = !!data.owner;
+      if (staffOf.length || owner) inbox = (await api('?equipe=1')).tickets;
     } catch (e) { if (e.status === 401 && current() === 'home') { mine = []; staffOf = []; } else if (e.status !== 401) console.error('Assistance :', e); }
     if (current() === 'home') homeExtras();
     if (current() === 'staff') staffView();
@@ -260,16 +268,16 @@
     if (document.hidden || busy || !token() || !ticket) return;
     const n = nav; const id = ticket.id;
     try {
-      const data = await api(`/${encodeURIComponent(id)}`);
+      const data = await api(`/${encodeURIComponent(id)}${role === 'owner' ? '?equipe=1' : ''}`);
       if (n !== nav || busy || !ticket || ticket.id !== id) return;
       if (data.ticket.updatedAt !== ticket.updatedAt) { ticket = data.ticket; paint(); }
     } catch (e) {
-      if (n === nav && e.code === 'not_found') { if (role === 'staff') staffHome(true); else home(true); }
+      if (n === nav && e.code === 'not_found') { if (role !== 'player') staffHome(true); else { home(true); notice("Cette conversation a été supprimée."); } }
     }
   }
   setInterval(poll, 5000);
   setInterval(async () => {
-    if (document.hidden || !token() || !staffOf.length || current() !== 'staff') return;
+    if (document.hidden || !token() || (!staffOf.length && !owner) || current() !== 'staff') return;
     try { inbox = (await api('?equipe=1')).tickets; if (current() === 'staff') staffView(); } catch (e) { /* prochain essai */ }
   }, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
@@ -320,7 +328,19 @@
     const d = b.dataset;
     if (d.open) expand(d.open);
     else if (d.subject) compose(d.subject, true);
-    else if (d.ticket) load(d.ticket, true);
+    else if (d.del === 'ask') {
+      $('del-p').textContent = `Ticket de ${ticket.username}, « ${subjectName(ticket.subject)} ». Les messages seront effacés pour le joueur aussi. C'est définitif.`;
+      $('del').showModal();
+    } else if (d.del === 'no') $('del').close();
+    else if (d.del === 'yes') {
+      $('del').close();
+      const id = ticket.id;
+      act(async (n) => {
+        await api(`/api/admin/assistance/${encodeURIComponent(id)}`, null, 'DELETE');
+        inbox = (inbox || []).filter((t) => t.id !== id);
+        if (n === nav) staffHome(true);
+      });
+    } else if (d.ticket) load(d.ticket, true, !!b.closest('#items'));
     else if ('home' in d) home(true);
     else if ('inbox' in d) staffHome(true);
     else if ('fill' in d) { if (token()) { $('text').value = b.textContent; fit(); $('text').focus(); } else footView(); }
