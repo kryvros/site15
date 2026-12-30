@@ -3772,7 +3772,7 @@
         ${
           animations.length
             ? `<table>
-                <thead><tr><th>Date</th><th>Heure</th><th>Titre</th><th>Hébergeur</th><th>Description</th><th></th></tr></thead>
+                <thead><tr><th>Date</th><th>Heure</th><th>Titre</th><th>Hébergeur</th><th>Description</th><th>Page Événements</th><th></th></tr></thead>
                 <tbody>
                   ${animations
                     .map(
@@ -3783,6 +3783,7 @@
                       <td>${escapeHtml(a.title || '-')}</td>
                       <td>${escapeHtml(a.host || '-')}</td>
                       <td>${escapeHtml(a.description || '-')}</td>
+                      <td><button class="btn small public-animation-btn" data-animation-id="${escapeHtml(a.id)}" data-public="${a.public ? '1' : ''}">${a.public ? 'Affichée, masquer' : 'Afficher'}</button></td>
                       <td><button class="btn danger small delete-animation-btn" data-animation-id="${escapeHtml(a.id)}">Supprimer</button></td>
                     </tr>`
                     )
@@ -3803,10 +3804,24 @@
             <div class="field-row"><label>Heure</label><input type="time" id="animation-time"></div>
           </div>
           <div class="field-row"><label>Description</label><textarea id="animation-description" rows="2"></textarea></div>
+          <div class="field-row"><label style="display:flex; align-items:center; gap:8px; text-transform:none; font-size:13px; color:var(--ink);"><input type="checkbox" id="animation-public" style="width:auto;"> Afficher sur la page Événements du site (titre, date, heure et description, sans l'hébergeur)</label></div>
           <button class="btn" type="submit">Ajouter au planning</button>
         </form>
       </div>
     `;
+
+    container.querySelectorAll('.public-animation-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const show = !btn.dataset.public;
+        try {
+          await apiFetch(`/api/admin/animations/${encodeURIComponent(btn.dataset.animationId)}`, { method: 'PATCH', body: JSON.stringify({ public: show }) });
+          showToast(show ? 'Animation affichée sur le site.' : 'Animation masquée du site.', 'success');
+          loadAnimationsTab();
+        } catch (err) {
+          showToast(`Erreur : ${err.message}`, 'error');
+        }
+      });
+    });
 
     container.querySelectorAll('.delete-animation-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -3835,7 +3850,7 @@
       }
 
       try {
-        await apiFetch('/api/admin/animations', { method: 'POST', body: JSON.stringify({ title, date, time, host, description }) });
+        await apiFetch('/api/admin/animations', { method: 'POST', body: JSON.stringify({ title, date, time, host, description, public: document.getElementById('animation-public').checked }) });
         showToast('Animation ajoutée.', 'success');
         loadAnimationsTab();
       } catch (err) {

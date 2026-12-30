@@ -199,6 +199,7 @@ function dessiner() {
     c.strokeRect(ox + (b.x - r) * z, oy + (b.y - r) * z, (2 * r + 1) * z, (2 * r + 1) * z);
   }
   if (etat) { effets(c, maintenant()); if (actif('panne') || actif('perso')?.nuit) nuit(c); }
+  miniCarte();
   if (etat?.protections) for (const p of etat.protections) if (p.active) {
     const pl = Math.min(p.w ?? p.taille, L - p.x) * z, ph = Math.min(p.h ?? p.taille, HT - p.y) * z;
     c.fillStyle = 'rgba(110,118,255,.12)'; c.fillRect(ox + p.x * z, oy + p.y * z, pl, ph);
@@ -250,6 +251,46 @@ function dessiner() {
     c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(px - d, py - d, t, t);
   }
 }
+/* Mini-carte : où l'on se trouve quand la toile dépasse de l'écran. Cachée dans le noir, sinon elle éclairerait tout. */
+const mini = $('mini'), mc = mini.getContext('2d');
+function miniCarte() {
+  const o = !!etat && !cachee && (L * z > lx || HT * z > ly) && !actif('panne') && !actif('perso')?.nuit; mini.hidden = !o; if (!o) return;
+  const cote = tel() ? 96 : mCouche.matches ? 110 : 150, k = cote / Math.max(L, HT), w = Math.round(L * k), h = Math.round(HT * k);
+  if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.setProperty('--ml', `${w}px`); mini.style.setProperty('--mh', `${h}px`); }
+  mc.imageSmoothingEnabled = true; mc.drawImage(petit, 0, 0, w * 2, h * 2);
+  if (actif('negatif')) { mc.globalCompositeOperation = 'difference'; mc.fillStyle = '#fff'; mc.fillRect(0, 0, w * 2, h * 2); mc.globalCompositeOperation = 'source-over'; }
+  const e = 2 * k, x0 = Math.max(0, -ox / z) * e, y0 = Math.max(0, -oy / z) * e, x1 = Math.min(L, (lx - ox) / z) * e, y1 = Math.min(HT, (ly - oy) / z) * e;
+  mc.strokeStyle = '#08090C'; mc.lineWidth = 7; mc.strokeRect(x0, y0, x1 - x0, y1 - y0); mc.strokeStyle = '#6E76FF'; mc.lineWidth = 3; mc.strokeRect(x0, y0, x1 - x0, y1 - y0);
+}
+const parMini = (e) => { const r = mini.getBoundingClientRect(), f = (v, m) => Math.min(m - 1, Math.max(0, Math.floor(v * m))); aller(f((e.clientX - r.left) / r.width, L), f((e.clientY - r.top) / r.height, HT), z); };
+mini.onpointerdown = (e) => { try { mini.setPointerCapture(e.pointerId); } catch {} parMini(e); };
+mini.onpointermove = (e) => { if (e.buttons) parMini(e); };
+
+/* Pipette : le prochain clic prend la couleur au lieu de poser. */
+let pipette = false;
+function modePipette(o) { pipette = o; $('v-pipette').setAttribute('aria-pressed', o); if (o) { if (gomme || cible) finMode(); dire('Touche une case pour prendre sa couleur.'); } }
+function prendre(p) { const c = toile[p.y * L + p.x]; if (!estCouleur(c)) return dire('Cette case est vide.'); choisir(c); modePipette(false); dire(`${COULEURS[c][1]} en main.`); }
+$('v-pipette').onclick = () => modePipette(!pipette);
+
+/* Lien vers un endroit : /pixelwar/?x=120&y=80&z=16, appliqué une fois à l'arrivée de la toile. */
+let lieu = (() => {
+  const u = new URL(location.href), q = (n) => (/^\d{1,3}$/.test(u.searchParams.get(n) || '') ? +u.searchParams.get(n) : null), x = q('x'), y = q('y');
+  return x === null || y === null ? null : { x, y, z: Math.min(48, Math.max(2, q('z') || 16)) };
+})();
+const retourLieu = () => (lieu ? `/pixelwar/?x=${lieu.x}&y=${lieu.y}&z=${lieu.z}` : '/pixelwar/');
+let lieuVu = false;
+function allerLieu() {
+  if (!lieu || lieuVu) return; lieuVu = true;
+  if (lieu.x >= L || lieu.y >= HT) { lieu = null; return dire('Cet endroit n\'existe pas sur la toile.'); }
+  aller(lieu.x, lieu.y, lieu.z); chocs.push({ x: lieu.x, y: lieu.y, r: 4, t: performance.now() });
+}
+async function copierLien(p, zoomLien) {
+  const url = `${location.origin}/pixelwar/?x=${p.x}&y=${p.y}&z=${Math.min(48, Math.max(2, Math.round(zoomLien)))}`;
+  try { await navigator.clipboard.writeText(url); dire(`Lien copié : colonne ${p.x}, ligne ${p.y}.`); } catch { dire(url, 9000); }
+}
+$('v-lien').onclick = () => { const c = cadre(), m = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v))); copierLien({ x: m((c.x + c.l / 2 - ox) / z, L), y: m((c.y + c.h / 2 - oy) / z, HT) }, z); };
+let infoCase = null;
+$('in-lien').onclick = () => { if (infoCase) copierLien(infoCase, Math.max(z, 16)); };
 const bloquee = (p) => etat && zone && etat.zoneFermee && p.x >= zone.x && p.x < zone.x + zone.l && p.y >= zone.y && p.y < zone.y + zone.l;
 const gelee = (p) => { const g = actif('gel'); return !!g && Math.hypot(p.x - g.x, p.y - g.y) <= g.r; };
 
@@ -306,6 +347,7 @@ vue.onpointerup = vue.onpointercancel = (e) => {
   const p = caseEn(e.clientX, e.clientY); if (!p) return;
   if (cible) { const type = cible; finMode(); const s = dureeEvt(); if (s !== null) ordre('lancer', { type, ...p, s }); return; }
   viser(p);
+  if (pipette && depart.b === 0) return prendre(p);
   if (depart.b === 2) { const c = toile[p.y * L + p.x]; if (estCouleur(c)) choisir(c); return; }
   if (depart.b !== 0) return;
   // De trop loin on viserait mal : le premier clic rapproche.
@@ -316,11 +358,13 @@ vue.onpointerleave = () => { if (!doigts.size) viser(null, true); };
 vue.oncontextmenu = (e) => e.preventDefault();
 vue.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0016), e.clientX, e.clientY); if (!gomme) viser(caseEn(e.clientX, e.clientY)); }, { passive: false });
 addEventListener('keydown', (e) => {
-  if ($('regles').open) return;
+  if ($('regles').open || $('avis').open) return;
+  if (e.key === 'Escape' && pipette) return modePipette(false);
   if (e.key === 'Escape') { if (dessinSelection || selectionDessin) { dessinSelection = false; selectionDessin = null; $('f-save-dessin').hidden = $('f-protection').hidden = true; redessine(); } else if (!$('film').hidden) fermerFilm(); else if (gomme || cible) finMode(); else panneau(false); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const f = document.activeElement, sens = e.shiftKey ? 0 : { ArrowUp: -1, ArrowDown: 1 }[e.key];
   if (sens && !cachee && $('film').hidden && $('entree').hidden && !/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName) && !$('staff').contains(f)) { e.preventDefault(); return changer(sens); }
+  if (e.code === 'KeyI' && !cachee && $('film').hidden && $('entree').hidden && !/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return modePipette(!pipette);
   if (f !== vue) return;
   // Touches repérées par leur place : ZQSD sur un clavier français, WASD ailleurs.
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }[e.code];
@@ -328,7 +372,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault(); const p = curseur || { x: 100, y: 60 };
     viser({ x: Math.min(L - 1, Math.max(0, p.x + d[0])), y: Math.min(HT - 1, Math.max(0, p.y + d[1])) });
     const sx = ox + curseur.x * z, sy = oy + curseur.y * z; if (sx < 40 || sy < 90 || sx > lx - 40 || sy > ly - 160) aller(curseur.x, curseur.y, z);
-  } else if (e.key === 'Enter' && curseur && !e.repeat) poser(curseur);
+  } else if (e.key === 'Enter' && curseur && !e.repeat) pipette ? prendre(curseur) : poser(curseur);
   else if (e.key === '+') zoom(1.4); else if (e.key === '-') zoom(1 / 1.4);
 });
 
@@ -343,7 +387,7 @@ function viser(p, garde) {
     const r = await fetch(`${API}/pixel?i=${p.y * L + p.x}&passe=${passe}`).then((r) => r.json()).catch(() => ({}));
     if (n !== infoN) return;
     $('info').hidden = !r.nom; if (!r.nom) return;
-    infoId = r.id; $('info').style.setProperty('--c', COULEURS[toile[p.y * L + p.x]]?.[0] || '#F0525A');
+    infoId = r.id; infoCase = p; $('info').style.setProperty('--c', COULEURS[toile[p.y * L + p.x]]?.[0] || '#F0525A');
     $('in-nom').textContent = r.nom;
     $('in-dep').textContent = `Colonne ${p.x}, ligne ${p.y}${r.simule ? ' · simulé' : ''}`;
     $('in-annule').hidden = !compte.staff || !r.id;
@@ -375,6 +419,7 @@ async function poser(p) {
   if (r.attente) { pret = Date.now() + r.attente; delai = r.ok ? r.attente : delai; }
   if (r.code === 401) { moi = null; deconnecte(); return entrer(); }
   if (!r.ok) return dire(r.erreur || 'Le pixel n\'a pas été posé.');
+  if (r.avis) montrerAvis(r.avis);
   moi.n = r.n; if (r.place) { moi.place = r.place; classement(); } voirTerritoires(false); son(); pops.push({ ...p, t: performance.now(), c: COULEURS[estCouleur(r.c) ? r.c : couleur][0] }); redessine();
 }
 function choisir(c) {
@@ -459,7 +504,7 @@ function suivante(attendu) {
 /* Entrée */
 $('en-bande').append(...ORDRE.map((k) => { const i = document.createElement('i'); i.style.background = COULEURS[k][0]; return i; }));
 let compte = { nom: '', staff: 0 };
-const connexion = () => { location.href = `${SERVEUR}/auth/discord/login?return_to=${encodeURIComponent('/pixelwar/')}`; };
+const connexion = () => { location.href = `${SERVEUR}/auth/discord/login?return_to=${encodeURIComponent(retourLieu())}`; };
 function deconnecte() { localStorage.removeItem(TOKEN_KEY); compte = { nom: '', staff: 0 }; $('b-connexion').hidden = false; $('b-staff').hidden = true; }
 function entrer() {
   if (cachee) return;
@@ -492,7 +537,19 @@ async function identifier() {
   if (r.joueur) installer(r.joueur); else if (etat && etat.existe && !etat.finie) entrer();
 }
 $('b-connexion').onclick = connexion; $('voir').onclick = () => { $('entree').hidden = true; };
+/* Avertissements du staff : affichés un par un, à confirmer. */
+let avisId = '';
+function montrerAvis(l) {
+  const a = l && l[0]; if (!a) { if ($('avis').open) $('avis').close(); return; }
+  avisId = a.id; $('av-texte').textContent = a.texte; if (!$('avis').open) $('avis').showModal();
+}
+$('avis').oncancel = (e) => e.preventDefault();
+$('av-ok').onclick = async () => {
+  $('av-ok').disabled = true; const r = await envoyer('/avis', { id: avisId }); $('av-ok').disabled = false;
+  if (r.ok) montrerAvis(r.avis); else { $('avis').close(); dire(r.erreur || 'Le serveur ne répond pas.'); }
+};
 function installer(j) {
+  montrerAvis(j.avis);
   moi = j; pret = Date.now() + j.attente; 
   if (j.sac) { sac = null; recevoirSac(j.sac); chargerBoutique(); }
   $('entree').hidden = true; classement(); afficherSondage(etat && etat.sondage); afficherProtectionVote(etat && etat.protectionVote);
@@ -999,13 +1056,13 @@ function listeJoueurs() {
     ids.add(j.id); let li = lignes.get(j.id);
     if (!li) {
       li = document.createElement('li');
-      li.innerHTML = '<button class="j" aria-expanded="false"><i></i><span><u></u><small></small></span><em></em></button><div class="a" hidden><button data-j="voir">Voir</button><button data-j="annuler" data-sur="Confirmer">Annuler ses pixels</button><button data-j="suspendre">Suspendre</button><button data-j="points">Points</button></div><form class="joint" hidden><input type="number" min="-5000" max="5000" value="100" required aria-label="Points à donner, négatif pour retirer"><button class="plein">Donner</button></form>';
+      li.innerHTML = '<button class="j" aria-expanded="false"><i></i><span><u></u><small></small></span><em></em></button><div class="a" hidden><button data-j="voir">Voir</button><button data-j="annuler" data-sur="Confirmer">Annuler ses pixels</button><button data-j="avertir">Avertir</button><button data-j="suspendre">Suspendre</button><button data-j="points">Points</button></div><form class="joint" hidden><input type="number" min="-5000" max="5000" value="100" required aria-label="Points à donner, négatif pour retirer"><button class="plein">Donner</button></form><form class="joint av" hidden><input maxlength="160" required autocomplete="off" value="Dessin interdit par les règles." aria-label="Raison de l\'avertissement"><button class="plein">Avertir</button></form>';
       li.dataset.id = j.id; lignes.set(j.id, li);
     }
     const q = (s) => li.querySelector(s);
-    q('i').textContent = vus + 1; q('u').textContent = j.nom; q('small').textContent = j.suspendu ? 'suspendu' : j.simule ? 'simulé' : moi && moi.id === j.id ? 'toi' : '';
+    q('i').textContent = vus + 1; q('u').textContent = j.nom; q('small').textContent = j.suspendu ? 'suspendu' : j.simule ? 'simulé' : j.averti ? `${j.averti} avertissement${j.averti > 1 ? 's' : ''}` : moi && moi.id === j.id ? 'toi' : '';
     q('em').textContent = tri === 'n' ? `${nb(j.n)} posé${j.n > 1 ? 's' : ''}` : `${nb(j.s)} pt${j.s > 1 ? 's' : ''}`; q('.j').title = `${nb(j.tient)} cases tenues, ${nb(j.points)} points gagnés, ${nb(j.n)} pixels posés`;
-    const [v, a, s, g] = q('.a').children; g.hidden = droits() < 3; v.disabled = j.dernier == null; a.disabled = !j.tient; s.disabled = j.simule; s.textContent = j.suspendu ? 'Réactiver' : 'Suspendre';
+    const [v, a, w, s, g] = q('.a').children; w.disabled = j.simule; g.hidden = droits() < 3; v.disabled = j.dernier == null; a.disabled = !j.tient; s.disabled = j.simule; s.textContent = j.suspendu ? 'Réactiver' : 'Suspendre';
     li.className = j.suspendu ? 'off' : ''; li.hidden = (!!f && !j.nom.toLowerCase().includes(f)) || (tri === 'suspendu' && !j.suspendu); if (!li.hidden) vus++;
   });
   for (const [id, li] of lignes) if (!ids.has(id)) { li.remove(); lignes.delete(id); }
@@ -1017,13 +1074,17 @@ $('cherche').oninput = listeJoueurs;
 $('liste').onclick = async (e) => {
   const b = e.target.closest('button'); if (!b || b.form) return;
   const li = b.closest('li'), id = +li.dataset.id, j = joueurs.find((x) => x.id === id);
-  if (b.className === 'j') { const d = b.nextSibling; d.hidden = !d.hidden; if (d.hidden) li.querySelector('form').hidden = true; b.setAttribute('aria-expanded', !d.hidden); return; }
-  if (b.dataset.j === 'points') { const f = li.querySelector('form'); f.hidden = !f.hidden; if (!f.hidden) f.elements[0].select(); return; }
+  if (b.className === 'j') { const d = b.nextSibling; d.hidden = !d.hidden; if (d.hidden) li.querySelectorAll('form').forEach((f) => { f.hidden = true; }); b.setAttribute('aria-expanded', !d.hidden); return; }
+  if (b.dataset.j === 'points' || b.dataset.j === 'avertir') {
+    const [pts, av] = li.querySelectorAll('form'), f = b.dataset.j === 'points' ? pts : av, o = f.hidden; pts.hidden = av.hidden = true; f.hidden = !o; if (o) f.elements[0].select(); return;
+  }
   if (b.dataset.j === 'voir') { if (tel()) panneau(false); curseur = null; const p = { x: j.dernier % L, y: Math.floor(j.dernier / L) }; aller(p.x, p.y, 16); return viser(p); }
   if (!confirme(b)) return;
   await ordre(b.dataset.j, { id }); chargerJoueurs();
 };
-$('liste').onsubmit = async (e) => { e.preventDefault(); if ((await ordre('points', { id: +e.target.closest('li').dataset.id, n: +e.target.elements[0].value })).ok) { e.target.hidden = true; chargerJoueurs(); } };
+$('liste').onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+  if (f.classList.contains('av')) { if ((await ordre('avertir', { id: +f.closest('li').dataset.id, texte: f.elements[0].value })).ok) { f.hidden = true; chargerJoueurs(); } return; }
+  if ((await ordre('points', { id: +e.target.closest('li').dataset.id, n: +e.target.elements[0].value })).ok) { e.target.hidden = true; chargerJoueurs(); } };
 $('in-annule').onclick = async () => { if (confirme($('in-annule')) && (await ordre('annuler', { id: infoId })).ok) $('info').hidden = true; };
 
 /* Effacer une zone : on trace un rectangle sur la toile, puis on confirme. */
@@ -1159,7 +1220,7 @@ function connecter() {
   flux.addEventListener('tout', (m) => {
     const d = JSON.parse(m.data); if (gomme || cible) finMode(); dimensions(d.l || 200, d.h || 200); toile = octets(d.toile); equipe = octets(d.equipe); zone = d.zone;
     decal = d.maintenant - Date.now(); const ouvre = cachee && !d.etat.couverte; if (cachee) { cachee = false; connu = false; }
-    recevoir(d.etat); toutPeindre(); if (!bouge) entiere();
+    recevoir(d.etat); toutPeindre(); if (!bouge) entiere(); allerLieu();
     if (connu) return; connu = true;
     if (d.etat.couverte || document.hidden || dejaVue()) { $('cache').hidden = true; return identifier(); }
     // Première visite après l'ouverture : la page d'attente s'affiche un instant, puis s'ouvre.

@@ -22,7 +22,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="/ressources/voidline.ico" type="image/x-icon">
 <link rel="stylesheet" href="/assets/vl-base.css">
-<link rel="stylesheet" href="assistance.css?v=2">
+<link rel="stylesheet" href="assistance.css?v=3">
 </head>
 <body>
 <header>
@@ -58,6 +58,8 @@
     <section class="talk" id="talk" aria-label="Conversation">
       <div class="thread" id="thread" role="log" aria-live="polite" tabindex="0"></div>
       <p class="err" id="err" role="alert" hidden></p>
+      <div class="ready" id="ready" hidden></div>
+      <div class="tools" id="tools" role="group" aria-label="Type de message" hidden><button type="button" data-mode="reply">Répondre au joueur</button><button type="button" data-mode="note">Note interne</button><button type="button" id="ready-btn" aria-expanded="false" aria-controls="ready" data-toggle-ready>Réponses prêtes</button></div>
       <ul class="files" id="files" aria-label="Fichiers à envoyer" hidden></ul>
       <form class="comp" id="comp">
         <input type="file" id="pick" multiple hidden accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.log">
@@ -74,6 +76,7 @@
       <div class="inbox-head">
         <div><h1>Demandes</h1><button class="link" type="button" data-home>Retour</button></div>
         <div class="seg" id="seg"></div>
+        <p id="avg" hidden></p>
       </div>
       <div class="items" id="items"></div>
     </aside>
@@ -94,6 +97,6 @@
 </main>
 
 <script src="/assets/auth-menu.js"></script>
-<script src="assistance.js?v=2"></script>
+<script src="assistance.js?v=3"></script>
 </body>
 </html>

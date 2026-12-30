@@ -22,6 +22,16 @@
     support: { name: 'Support technique', img: 'renders/dist.webp', fx: '-52%', fy: '-4%', text: 'Un bug en jeu, un compte qui ne se lie pas, une page qui bloque.',
       subjects: { bug: ['Un bug dans le jeu', 'Je suis bloqué dans le décor', 'Le jeu se ferme tout seul'], compte: ['Connexion ou compte lié', "Mon compte Roblox ne se lie pas"], site: ['Un problème sur le site', "Une page ne s'affiche pas"], autre_support: ['Autre question'] } },
   };
+  // Questions fréquentes, affichées avant d'écrire. Seulement des réponses vérifiables sur le site.
+  const FAQ = {
+    candidature: [['Où suivre ma candidature ?', 'La page <a href="/postuler/">Postuler</a> indique où voir son avancement : reçue, en lecture, puis décision.']],
+    joueur: [['Que faut-il envoyer ?', "Le pseudo du joueur, la date, l'heure et ce qu'il s'est passé. Joignez une capture avec le trombone, ou collez le lien d'une vidéo."], ['Un dessin interdit sur la Pixel War ?', "Sur la toile, touchez le dessin puis « Copier le lien », et collez ce lien dans votre message."]],
+    sanction: [['Où voir mes sanctions ?', 'Votre historique est dans <a href="/account/">Mon compte</a>, une fois connecté avec Discord.'], ['Que disent les règles ?', 'Les règlements et les sanctions possibles sont dans les <a href="/cgu/">CGU</a>.']],
+    session: [['Quand a lieu la prochaine session ?', 'Les dates annoncées sont sur la page <a href="/evenements/">Événements</a>.']],
+    bug: [['Le jeu ou le site ne répond plus ?', 'La page <a href="/statut/">Statut</a> indique les pannes et les maintenances en cours.']],
+    compte: [['Comment lier mon compte Roblox ?', 'Connectez-vous avec Discord, puis ouvrez <a href="/account/">Mon compte</a> : le lien Roblox se fait depuis cette page.']],
+    site: [['Une panne est-elle en cours ?', 'La page <a href="/statut/">Statut</a> indique les pannes et les maintenances en cours.'], ['Pourquoi la Pixel War refuse mon compte ?', 'Votre compte Discord doit avoir au moins 30 jours.']],
+  };
   const TEAM_OF = {};
   Object.entries(TEAMS).forEach(([k, t]) => Object.keys(t.subjects).forEach((s) => { TEAM_OF[s] = k; }));
   const subjectName = (s) => (TEAM_OF[s] ? TEAMS[TEAM_OF[s]].subjects[s][0] : 'Demande');
@@ -40,6 +50,10 @@
     ticket_files_full: 'Cette conversation contient déjà trop de fichiers. Envoyez plutôt un lien.',
     files_quota: 'Vous avez envoyé trop de fichiers aujourd\'hui. Envoyez plutôt un lien, ou réessayez demain.',
     file_load: 'Le fichier n\'a pas pu être ouvert. Réessayez dans un instant.',
+    taken: "Un autre membre de l'équipe suit cette demande. Cliquez sur « Reprendre » pour répondre à sa place.",
+    too_many_notes: 'Cette demande contient déjà 100 notes internes.',
+    too_many_replies: 'Votre équipe a déjà 30 réponses prêtes. Supprimez-en une.',
+    already_rated: 'Vous avez déjà noté cette conversation.',
     not_found: "Cette conversation n'existe pas, ou votre compte n'y a pas accès.",
     network: "Le serveur ne répond pas. Votre texte est gardé, réessayez dans un instant.",
   };
@@ -79,6 +93,9 @@
   let staffOf = [];
   let owner = false;     // accès à toutes les équipes, et peut supprimer un ticket
   let inbox = null;
+  let me = '';           // mon identifiant, donné par le bot côté équipe
+  let noting = false;    // l'équipe écrit une note interne au lieu d'une réponse
+  const readyOf = {};    // réponses prêtes, par équipe
   let filter = 'recu';
   let shown = 0;        // messages déjà affichés, pour n'animer que les nouveaux
   let busy = false;
@@ -209,6 +226,8 @@
     const html = `<img src="${IMG}${t.img}" alt=""><button class="back" type="button" data-home>${backIcon}Toutes les équipes</button><h1>${t.name}</h1><p>${esc(subjectName(ticket ? ticket.subject : subject))}</p>${ticket ? `<ol class="steps">${STATUS.map((s, i) => `<li class="${i <= at ? 'ok' : ''} ${i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}>${s[1]}</li>`).join('')}</ol>` : ''}`;
     if ($('scene').dataset.key !== k + at + (ticket ? ticket.subject : subject)) { $('scene').innerHTML = html; $('scene').dataset.key = k + at + (ticket ? ticket.subject : subject); }
   }
+  const held = () => !!(ticket && role === 'staff' && ticket.assignee && ticket.assignee.id !== me);
+  const noteHtml = (m) => `<div class="note"><b>Note interne, ${esc(m.name)}, ${when(m.at)}</b>${linkify(m.text)}</div>`;
   function threadView(force) {
     const el = $('thread');
     if (ticket && role === 'owner') {
@@ -218,14 +237,17 @@
     }
     if (!ticket) {
       const s = TEAMS[TEAM_OF[subject]].subjects[subject];
-      el.innerHTML = `<div class="start"><h2>${s.length > 1 ? 'Expliquez-nous.' : 'Quelle est votre question ?'}</h2><p>Donnez le plus de détails possible : date, pseudo, capture d'écran, lien vers une vidéo.</p>${s.slice(1).map((x) => `<button type="button" data-fill>${x}${arrow}</button>`).join('')}</div>`;
+      const faq = FAQ[subject];
+      el.innerHTML = `<div class="start">${faq ? `<div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>` : ''}<h2>${s.length > 1 ? 'Expliquez-nous.' : 'Quelle est votre question ?'}</h2><p>Donnez le plus de détails possible : date, pseudo, capture d'écran, lien vers une vidéo.</p>${s.slice(1).map((x) => `<button type="button" data-fill>${x}${arrow}</button>`).join('')}</div>`;
       shown = 0;
       return;
     }
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     const team = TEAMS[ticket.team].name;
     let last = '';
-    el.innerHTML = `<p class="sys">${role === 'player' ? `Seuls l'équipe ${team} et les responsables du studio peuvent lire cette conversation.` : 'Le joueur voit le nom de l\'équipe, pas le vôtre.'}</p>` + ticket.messages.map((m, i) => {
+    el.innerHTML = `<p class="sys">${role === 'player' ? `Seuls l'équipe ${team} et les responsables du studio peuvent lire cette conversation.` : 'Le joueur voit le nom de l\'équipe, pas le vôtre.'}</p>` + [...ticket.messages.map((m, i) => ({ ...m, i })), ...(ticket.notes || []).map((x) => ({ ...x, note: true }))].sort((a, b) => a.at - b.at).map((m) => {
+      if (m.note) { last = ''; return noteHtml(m); }
+      const { i } = m;
       const fresh = shown && i >= shown ? ' fresh' : '';
       if (m.from === 'sys') { last = ''; return `<p class="sys">${esc(m.text)}</p>`; }
       const out = m.from === role;
@@ -245,11 +267,12 @@
     $('comp').hidden = !logged || closed || locked;
     if ($('comp').hidden && picked.length) clearFiles();
     foot.hidden = locked || (logged && !closed);
+    toolsView();
     if (!logged) {
       const back = `/assistance/${subject ? `?sujet=${subject}` : location.search}`;
       foot.innerHTML = `<span>Connectez-vous pour envoyer votre message et recevoir la réponse.</span><a class="t-btn" href="${API}/auth/discord/login?return_to=${encodeURIComponent(back)}">Se connecter avec Discord</a>`;
     } else if (closed) {
-      foot.innerHTML = role === 'player' ? '<span>Cette conversation est close.</span><button class="t-btn" type="button" data-home>Nouvelle demande</button>' : '<span>Cette conversation est close.</span><button class="t-btn line" type="button" data-status="cours">Rouvrir</button>';
+      foot.innerHTML = role === 'player' ? `${ticket.rating ? `<span>Conversation close. Merci pour votre note : ${ticket.rating} sur 5.</span>` : '<span>Cette conversation est close. Êtes-vous satisfait ? L\'équipe verra votre note, de 1 (non) à 5 (tout à fait).</span><div class="rate" role="group" aria-label="Votre note">' + [1, 2, 3, 4, 5].map((k) => `<button type="button" data-rate="${k}" aria-label="${k} sur 5">${k}</button>`).join('') + '</div>'}<button class="t-btn line" type="button" data-home>Nouvelle demande</button>` : '<span>Cette conversation est close.</span><button class="t-btn line" type="button" data-status="cours">Rouvrir</button>';
     }
   }
   function error(code) {
@@ -257,12 +280,49 @@
     if (code) $('err').textContent = ERRORS[code] || "Une erreur est survenue. Votre texte est gardé, réessayez dans un instant.";
   }
 
+  // ---------- Outils de l'équipe ----------
+  function toolsView() {
+    const on = !!ticket && role === 'staff' && !$('comp').hidden;
+    if (!on) noting = false; else if (held()) noting = true;
+    $('tools').hidden = !on;
+    if (!on) closeReady();
+    $('tools').querySelectorAll('[data-mode]').forEach((b) => { b.setAttribute('aria-pressed', String((b.dataset.mode === 'note') === noting)); });
+    $('tools').querySelector('[data-mode=reply]').disabled = held();
+    $('talk').classList.toggle('noting', noting);
+    $('attach').hidden = noting;
+    if (noting && picked.length) clearFiles();
+    $('text').placeholder = held() ? `Demande suivie par ${ticket.assignee.name}. Vous pouvez laisser une note interne` : noting ? 'Note pour l\'équipe, le joueur ne la verra pas' : 'Écrivez votre message';
+  }
+  function closeReady() { $('ready').hidden = true; $('ready-btn').setAttribute('aria-expanded', 'false'); }
+  const readyUrl = (rid) => `/api/assistance/equipes/${ticket.team}/reponses${rid ? `/${encodeURIComponent(rid)}` : ''}`;
+  function readyView() {
+    const list = readyOf[ticket.team] || [];
+    $('ready').innerHTML = (list.length ? '' : '<p>Aucune réponse prête.</p>') + list.map((r) => `<div><button type="button" data-ready="${esc(r.id)}"><b>${esc(r.title)}</b><span>${esc(r.text)}</span></button><button type="button" data-ready-del="${esc(r.id)}">Supprimer</button></div>`).join('')
+      + '<form id="ready-form"><input id="ready-title" maxlength="60" required autocomplete="off" aria-label="Titre de la nouvelle réponse prête" placeholder="Titre, pour enregistrer le texte écrit en bas"><button class="t-btn">Enregistrer</button></form>';
+  }
+  async function toggleReady() {
+    if (!$('ready').hidden) { closeReady(); return; }
+    const n = nav; const { team } = ticket;
+    try { readyOf[team] = (await api(readyUrl(), null, 'GET')).replies; } catch (e) { if (n === nav) error(e.code); return; }
+    if (n !== nav || !ticket || ticket.team !== team) return;
+    readyView(); $('ready').hidden = false; $('ready-btn').setAttribute('aria-expanded', 'true');
+  }
+  function useReady(id) {
+    const r = readyOf[ticket.team].find((x) => x.id === id); if (!r) return;
+    const t = $('text'); const before = t.value.trimEnd();
+    t.value = ((before ? `${before}\n` : '') + r.text.split('{joueur}').join(ticket.username)).slice(0, 2000);
+    closeReady(); fit(); t.focus();
+  }
+
   // ---------- Côté équipe ----------
   function staffView() {
     const list = inbox || [];
     $('seg').innerHTML = [['recu', 'À traiter'], ['cours', 'En cours'], ['clos', 'Closes']].map(([k, n]) => `<button type="button" data-filter="${k}" aria-pressed="${filter === k}">${n} (${list.filter((t) => t.status === k).length})</button>`).join('');
+    const rated = list.filter((t) => t.rating);
+    $('avg').hidden = !rated.length;
+    if (rated.length) $('avg').textContent = `Satisfaction : ${(rated.reduce((s, t) => s + t.rating, 0) / rated.length).toFixed(1).replace('.', ',')} sur 5 (${rated.length} note${rated.length > 1 ? 's' : ''})`;
     const rows = list.filter((t) => t.status === filter);
-    const html = rows.map((t) => `<button type="button" class="item" data-ticket="${esc(t.id)}" data-team="${esc(t.team)}" aria-current="${!!ticket && ticket.id === t.id}">${face(t.team)}<strong>${esc(t.username)}</strong><time>${when(t.updatedAt)}</time><span>${esc(subjectName(t.subject))}</span>${t.unread ? '<b class="new">Nouveau</b>' : ''}</button>`).join('')
+    const html = rows.map((t) => `<button type="button" class="item" data-ticket="${esc(t.id)}" data-team="${esc(t.team)}" aria-current="${!!ticket && ticket.id === t.id}">${face(t.team)}<strong>${esc(t.username)}</strong><time>${when(t.updatedAt)}</time><span>${t.assignee ? `${t.assignee.id === me ? 'Vous' : esc(t.assignee.name)} : ` : ''}${esc(subjectName(t.subject))}</span>${t.unread ? '<b class="new">Nouveau</b>' : ''}</button>`).join('')
       || `<p class="none">${inbox ? 'Aucune demande ici.' : 'Chargement des demandes.'}</p>`;
     if ($('items').innerHTML !== html) $('items').innerHTML = html;
     $('staff').classList.toggle('reading', !!ticket);
@@ -270,12 +330,12 @@
     top.hidden = !ticket;
     if (ticket) {
       top.dataset.team = ticket.team; $('talk').dataset.team = ticket.team;
-      const key = ticket.id + ticket.status + ticket.team + role + owner;
+      const key = [ticket.id, ticket.status, ticket.team, role, owner, ticket.assignee && ticket.assignee.id, me, ticket.rating].join();
       if (top.dataset.key !== key) {
         top.dataset.key = key;
-        top.innerHTML = `<button class="back only-m" type="button" data-inbox aria-label="Retour aux demandes">${backIcon}</button><div><h2>${esc(ticket.username)}</h2><p>${esc(subjectName(ticket.subject))}. ID Discord ${esc(ticket.discordId)}</p></div>
+        top.innerHTML = `<button class="back only-m" type="button" data-inbox aria-label="Retour aux demandes">${backIcon}</button><div><h2>${esc(ticket.username)}</h2><p>${esc(subjectName(ticket.subject))}. ID Discord ${esc(ticket.discordId)}${ticket.assignee ? `. Suivi par ${ticket.assignee.id === me ? 'vous' : esc(ticket.assignee.name)}` : ''}${ticket.rating ? `. Note du joueur : ${ticket.rating} sur 5` : ''}</p></div>
           ${role === 'owner' ? '' : `<select id="move" aria-label="Transmettre à une autre équipe"><option value="">Transmettre à</option>${Object.entries(TEAMS).filter(([k]) => k !== ticket.team).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('')}</select>`}
-          ${role === 'owner' ? '' : ticket.status === 'recu' ? '<button class="t-btn" type="button" data-status="cours">Prendre en charge</button>' : ''}${role !== 'owner' && ticket.status !== 'clos' ? '<button class="t-btn line" type="button" data-status="clos">Clore</button>' : ''}${owner ? '<button class="t-btn line danger" type="button" data-del="ask">Supprimer</button>' : ''}`;
+          ${role === 'owner' ? '' : ticket.status === 'recu' ? '<button class="t-btn" type="button" data-status="cours">Prendre en charge</button>' : held() && ticket.status === 'cours' ? '<button class="t-btn" type="button" data-status="cours" data-force="1">Reprendre</button>' : ''}${role !== 'owner' && ticket.status !== 'clos' ? '<button class="t-btn line" type="button" data-status="clos">Clore</button>' : ''}${owner ? '<button class="t-btn line danger" type="button" data-del="ask">Supprimer</button>' : ''}`;
       }
     }
   }
@@ -322,10 +382,10 @@
     try {
       const data = await api(`/${encodeURIComponent(id)}${manage ? '?equipe=1' : ''}`);
       if (n !== nav) return;
-      owner = !!data.owner;
+      owner = !!data.owner; me = data.me || me;
       const changed = !ticket || ticket.id !== data.ticket.id;
       ticket = data.ticket; role = data.role; subject = null;
-      if (changed) { clearFiles(); dropBlobs(); shown = 0; $('text').value = ''; fit(); }
+      if (changed) { noting = false; closeReady(); clearFiles(); dropBlobs(); shown = 0; $('text').value = ''; fit(); }
       [mine, inbox || []].forEach((l) => l.forEach((t) => { if (t.id === id) t.unread = false; }));
       if (role !== 'player') filter = ticket.status;
       paint(true);
@@ -361,7 +421,7 @@
     try {
       const data = await api('');
       mine = data.tickets; staffOf = data.staffOf; owner = !!data.owner;
-      if (staffOf.length || owner) inbox = (await api('?equipe=1')).tickets;
+      if (staffOf.length || owner) { const d = await api('?equipe=1'); inbox = d.tickets; me = d.me || me; }
     } catch (e) { if (e.status === 401 && current() === 'home') { mine = []; staffOf = []; } else if (e.status !== 401) console.error('Assistance :', e); }
     if (current() === 'home') homeExtras();
     if (current() === 'staff') staffView();
@@ -391,6 +451,7 @@
     const n = nav;
     try { await fn(n); } catch (e) {
       if (e.status === 401) expired(); else if (n === nav) error(e.code);
+      if (e.code === 'taken') setTimeout(poll, 0);
     }
     busy = false; $('send').disabled = $('attach').disabled = false;
   }
@@ -398,6 +459,15 @@
     e.preventDefault();
     const text = $('text').value.trim();
     if (!text && !picked.length) { $('text').focus(); return; }
+    if (noting) {
+      act(async (n) => {
+        const data = await api(`/${encodeURIComponent(ticket.id)}/notes`, { text });
+        if (n !== nav) return;
+        if ($('text').value.trim() === text) { $('text').value = ''; fit(); }
+        ticket = data.ticket; noting = false; paint(true); refresh();
+      });
+      return;
+    }
     act(async (n) => {
       const target = ticket; const topic = subject; const sent = picked.slice();
       for (const p of sent) if (!p.id) await upload(p);
@@ -412,7 +482,7 @@
       const created = !ticket;
       clearFiles(sent);
       if ($('text').value.trim() === text) { $('text').value = ''; fit(); }
-      ticket = data.ticket; role = data.role; subject = null;
+      ticket = data.ticket; role = data.role; me = data.me || me; subject = null;
       if (created) go(`?ticket=${encodeURIComponent(ticket.id)}`, true);
       if (role === 'staff') filter = ticket.status;
       paint(true);
@@ -424,6 +494,12 @@
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('comp').requestSubmit(); }
   });
 
+  $('ready').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('text').value.trim(); const title = $('ready-title').value.trim();
+    if (!text) { $('err').hidden = false; $('err').textContent = 'Écrivez d\'abord le texte de la réponse dans le champ du bas.'; $('text').focus(); return; }
+    act(async (n) => { const { team } = ticket; readyOf[team] = (await api(readyUrl(), { title, text }, 'POST')).replies; if (n === nav) readyView(); });
+  });
   $('attach').addEventListener('click', () => $('pick').click());
   $('pick').addEventListener('change', () => { const l = [...$('pick').files]; $('pick').value = ''; addFiles(l); });
   $('text').addEventListener('paste', (e) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); addFiles(l); } });
@@ -447,7 +523,17 @@
     const b = e.target.closest('main button');
     if (!b) return;
     const d = b.dataset;
-    if (d.file) openFile(d.file);
+    if (d.mode) { noting = d.mode === 'note'; toolsView(); $('text').focus(); }
+    else if ('toggleReady' in d) toggleReady();
+    else if (d.ready) useReady(d.ready);
+    else if (d.readyDel) {
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Confirmer'; return; }
+      act(async (n) => { const { team } = ticket; readyOf[team] = (await api(readyUrl(d.readyDel), null, 'DELETE')).replies; if (n === nav) readyView(); });
+    } else if (d.rate) act(async (n) => {
+      const data = await api(`/${encodeURIComponent(ticket.id)}/rating`, { note: +d.rate });
+      if (n === nav) { ticket = data.ticket; paint(true); }
+    });
+    else if (d.file) openFile(d.file);
     else if (d.unfile) { if (!busy) clearFiles([picked[+d.unfile]]); }
     else if (d.open) expand(d.open);
     else if (d.subject) compose(d.subject, true);
@@ -470,7 +556,7 @@
     else if (d.filter) { filter = d.filter; staffView(); }
     else if (b.id === 'to-staff') staffHome(true);
     else if (d.status) act(async (n) => {
-      const data = await api(`/${encodeURIComponent(ticket.id)}/status`, { status: d.status });
+      const data = await api(`/${encodeURIComponent(ticket.id)}/status`, { status: d.status, force: d.force === '1' });
       if (n !== nav) return;
       ticket = data.ticket; filter = ticket.status; paint(true); refresh();
     });
