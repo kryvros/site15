@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <canvas id="vue" tabindex="0" aria-label="Toile de 200 sur 200 pixels. Flèches haut et bas pour changer de couleur, ZQSD ou Maj et flèches pour déplacer le curseur, Entrée pour poser."></canvas>
@@ -207,6 +207,7 @@
     <button id="v-film">Timelapse</button>
     <button id="v-son" aria-pressed="true">Son activé</button>
     <button id="v-top" aria-pressed="false">Classement</button>
+    <button id="v-regles" aria-haspopup="dialog">Règles</button>
     <button id="v-boutique" hidden aria-pressed="false" aria-controls="boutique">Boutique<span id="v-coins"></span></button>
     <button id="v-guide" hidden aria-pressed="true">Modèle</button>
     <input id="v-guide-opacity" hidden type="range" min="10" max="80" value="35" aria-label="Transparence du modèle">
@@ -230,6 +231,33 @@
     </div>
   </form>
 </section>
+
+<dialog id="regles" aria-labelledby="re-titre">
+  <div class="re-tete"><h2 id="re-titre">Règles de la Pixel War</h2></div>
+  <div class="re-corps" tabindex="0" role="region" aria-labelledby="re-titre">
+    <div class="re-alerte">
+      <h3>Avertissement sur le contenu</h3>
+      <p>La toile est dessinée en direct par les joueurs, sans validation avant affichage. Un dessin choquant ou obscène peut apparaître avant que le staff l'efface. Les dessins des joueurs ne représentent pas l'avis de Voidline.</p>
+    </div>
+    <h3>Interdit sur la toile</h3>
+    <ul>
+      <li>Contenu sexuel, nudité ou dessin obscène, même pour rire</li>
+      <li>Racisme, sexisme, homophobie, symboles ou messages de haine</li>
+      <li>Gore, apologie de la violence ou du terrorisme</li>
+      <li>Insultes, harcèlement ou moquerie visant une personne</li>
+      <li>Informations privées : nom, adresse, numéro, photo</li>
+      <li>Publicité, liens et arnaques</li>
+    </ul>
+    <h3>Pour jouer</h3>
+    <ul>
+      <li>Repeindre les cases des autres fait partie du jeu.</li>
+      <li>Les bots, scripts et comptes multiples sont interdits.</li>
+    </ul>
+    <h3>En cas d'abus</h3>
+    <p>Le staff peut effacer un dessin, annuler tous tes pixels et te suspendre du jeu. Pour signaler un dessin, passe par la page <a href="/assistance/" target="_blank" rel="noopener">Assistance</a>. Les <a href="/cgu/" target="_blank" rel="noopener">CGU</a> de Voidline s'appliquent aussi ici.</p>
+  </div>
+  <div class="re-choix"><button id="re-ok" class="plein">J'accepte les règles</button><a id="re-non" href="/">Quitter</a></div>
+</dialog>
 
 <section id="cache" hidden>
   <a href="/"><img src="/ressources/voidline-logo-white-96.png" alt=""><b>Voidline</b></a>
@@ -258,6 +286,6 @@
   <p>Les œuvres protégées résistent aux dégâts des événements. Chaque pixel compte.</p>
   <ol id="dh-equipes"></ol>
 </aside>
-<script src="jeu.js?v=23"></script>
+<script src="jeu.js?v=24"></script>
 </body>
 </html>

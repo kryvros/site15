@@ -316,6 +316,7 @@ vue.onpointerleave = () => { if (!doigts.size) viser(null, true); };
 vue.oncontextmenu = (e) => e.preventDefault();
 vue.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0016), e.clientX, e.clientY); if (!gomme) viser(caseEn(e.clientX, e.clientY)); }, { passive: false });
 addEventListener('keydown', (e) => {
+  if ($('regles').open) return;
   if (e.key === 'Escape') { if (dessinSelection || selectionDessin) { dessinSelection = false; selectionDessin = null; $('f-save-dessin').hidden = $('f-protection').hidden = true; redessine(); } else if (!$('film').hidden) fermerFilm(); else if (gomme || cible) finMode(); else panneau(false); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const f = document.activeElement, sens = e.shiftKey ? 0 : { ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -465,7 +466,21 @@ function entrer() {
   const c = !!compte.nom; $('entree').hidden = false; $('err').textContent = ''; $('go').textContent = c ? 'Rejoindre la guerre' : 'Se connecter avec Discord';
   $('qui').textContent = c ? `Tu joues en tant que ${compte.nom}.` : 'Connecte-toi avec Discord pour jouer. Ton compte doit avoir au moins 30 jours.'; infosEntree();
 }
+/* Règles et avertissement : à accepter une fois avant de voir la toile, puis relisibles par le bouton « Règles ».
+   Changer le numéro de REGLES les fait accepter à nouveau par tout le monde. */
+const REGLES = '1', reglesLues = () => localStorage.getItem('pw-regles') === REGLES; let apresRegles = null;
+function ouvrirRegles() {
+  const d = $('regles'), lues = reglesLues(); if (d.open) return;
+  d.classList.toggle('obligatoire', !lues); $('re-ok').textContent = lues ? 'Fermer' : 'J\'accepte les règles'; $('re-non').hidden = lues;
+  d.showModal(); d.querySelector('.re-corps').scrollTop = 0; $('re-ok').focus({ preventScroll: true });
+}
+$('re-ok').onclick = () => { localStorage.setItem('pw-regles', REGLES); $('regles').close(); };
+// Échap ferme une relecture, jamais la première acceptation (Chrome force la fermeture au deuxième appui : on rouvre).
+$('regles').oncancel = (e) => { if (!reglesLues()) e.preventDefault(); };
+$('regles').onclose = () => { if (cachee) { apresRegles = null; return; } if (!reglesLues()) return ouvrirRegles(); const f = apresRegles; apresRegles = null; if (f) f(); };
+$('v-regles').onclick = ouvrirRegles;
 async function identifier() {
+  if (!cachee && !reglesLues()) ouvrirRegles();
   $('ca-staff').hidden = !!jeton();
   if (!jeton()) { $('b-connexion').hidden = false; if (etat && etat.existe && !etat.finie) entrer(); return; }
   const r = await envoyer('/moi');
@@ -956,7 +971,7 @@ function reveler(plein, apres) { // plein : écran couvert ; apres : fini
 $('x-reveal').onclick = () => { panneau(false); reveler(() => {}, () => panneau(true)); };
 function couvrir(texte) {
   clearTimeout(premiere); if (leve) leve.fin();
-  const deja = cachee; cachee = true; panneau(false); fermerFilm(); $('entree').hidden = true; $('cache').hidden = false;
+  const deja = cachee; cachee = true; panneau(false); fermerFilm(); $('entree').hidden = true; $('cache').hidden = false; $('regles').close();
   $('ca-texte').textContent = texte || 'La toile n\'est pas encore ouverte. L\'ouverture sera annoncée sur le Discord.';
   moi = null; etat = null; recevoirGuide(null); afficherSondage(null); afficherProtectionVote(null); toile.fill(VIDE); equipe.fill(0); file.length = 0; if (!deja) { toutPeindre(); pixelsCache(); identifier(); }
 }
@@ -1149,7 +1164,8 @@ function connecter() {
     if (d.etat.couverte || document.hidden || dejaVue()) { $('cache').hidden = true; return identifier(); }
     // Première visite après l'ouverture : la page d'attente s'affiche un instant, puis s'ouvre.
     marquerVue(); $('ca-staff').hidden = true; if (!ouvre) { $('cache').hidden = false; $('ca-texte').textContent = 'La toile est ouverte.'; pixelsCache(); }
-    premiere = setTimeout(() => reveler(() => { $('cache').hidden = true; }, identifier), ouvre ? 0 : 1100);
+    const lever = () => { premiere = setTimeout(() => reveler(() => { $('cache').hidden = true; }, identifier), ouvre ? 0 : 1100); };
+    if (reglesLues()) lever(); else { apresRegles = lever; ouvrirRegles(); } // l'avertissement passe avant la toile
   });
   flux.addEventListener('guide', (m) => recevoirGuide(JSON.parse(m.data)));
   flux.addEventListener('px', (m) => {
