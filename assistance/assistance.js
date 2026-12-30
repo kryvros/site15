@@ -32,6 +32,14 @@
     closed: 'Cette conversation vient d\'être close. Votre message n\'est pas parti.',
     ticket_full: 'Cette conversation est trop longue. Ouvrez-en une nouvelle.',
     message_too_long: 'Votre message dépasse 2 000 caractères.',
+    file_too_big: 'Un fichier dépasse 5 Mo. Pour une vidéo, envoyez plutôt un lien.',
+    file_type: 'Ce type de fichier n\'est pas accepté. Envoyez une image (PNG, JPG, GIF, WebP), un PDF ou un fichier texte.',
+    file_empty: 'Un des fichiers est vide ou illisible.',
+    file_missing: 'Un fichier a expiré. Envoyez à nouveau votre message.',
+    too_many_files: 'Vous pouvez joindre 4 fichiers par message.',
+    ticket_files_full: 'Cette conversation contient déjà trop de fichiers. Envoyez plutôt un lien.',
+    files_quota: 'Vous avez envoyé trop de fichiers aujourd\'hui. Envoyez plutôt un lien, ou réessayez demain.',
+    file_load: 'Le fichier n\'a pas pu être ouvert. Réessayez dans un instant.',
     not_found: "Cette conversation n'existe pas, ou votre compte n'y a pas accès.",
     network: "Le serveur ne répond pas. Votre texte est gardé, réessayez dans un instant.",
   };
@@ -76,6 +84,98 @@
   let busy = false;
   let nav = 0;          // ignore une réponse arrivée après un changement de vue
 
+  // ---------- Pièces jointes ----------
+  // Limites et types vérifiés aussi par le bot (assistanceFiles.js).
+  const MAX_FILES = 4;
+  const MAX_SIZE = 5 * 1024 * 1024;
+  const weight = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`);
+  let picked = [];          // à envoyer : { file, url, id }
+  const blobs = new Map();  // fichiers reçus : id -> promesse de l'adresse locale
+
+  // Photos : réencodées, ce qui retire aussi la position GPS. Grandes captures : réduites.
+  async function shrink(file) {
+    const jpeg = file.type === 'image/jpeg';
+    if (!jpeg && !(/^image\/(png|webp)$/.test(file.type) && file.size > 1024 * 1024)) return file;
+    try {
+      const img = await createImageBitmap(file);
+      const k = Math.min(1, 2560 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); img.close();
+      const type = jpeg ? 'image/jpeg' : 'image/webp';
+      const out = await new Promise((r) => { c.toBlob(r, type, 0.88); });
+      if (!out || out.type !== type || (!jpeg && out.size >= file.size)) return file;
+      return new File([out], jpeg ? file.name : file.name.replace(/\.\w+$/, '') + '.webp', { type });
+    } catch (e) { return file; }
+  }
+  function filesView() {
+    $('files').hidden = !picked.length;
+    $('files').innerHTML = picked.map((p, i) => `<li>${p.url ? `<img src="${p.url}" alt="">` : ''}<span>${esc(p.file.name)}, ${weight(p.file.size)}</span><button type="button" data-unfile="${i}" aria-label="Retirer ${esc(p.file.name)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></li>`).join('');
+  }
+  function clearFiles(list) {
+    const gone = list || picked;
+    gone.forEach((p) => { if (p.url) URL.revokeObjectURL(p.url); });
+    picked = picked.filter((p) => !gone.includes(p)); filesView();
+  }
+  async function addFiles(list) {
+    if (busy || $('comp').hidden) return;
+    const n = nav; let problem = null;
+    error();
+    for (const raw of list) {
+      const image = /^image\/(png|jpeg|gif|webp)$/.test(raw.type);
+      if (!image && raw.type !== 'application/pdf' && !/\.(txt|log)$/i.test(raw.name)) { problem = 'file_type'; continue; }
+      const file = await shrink(raw);
+      if (n !== nav) return;
+      if (!file.size) { problem = 'file_empty'; continue; }
+      if (file.size > MAX_SIZE) { problem = 'file_too_big'; continue; }
+      if (picked.length >= MAX_FILES) { problem = 'too_many_files'; break; }
+      picked.push({ file, url: image ? URL.createObjectURL(file) : null });
+    }
+    filesView(); if (problem) error(problem);
+    $('text').focus();
+  }
+  async function upload(p) {
+    let res;
+    try {
+      res = await fetch(`${API}/api/assistance/files?name=${encodeURIComponent(p.file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/octet-stream' }, body: p.file });
+    } catch (e) { throw Object.assign(new Error('network'), { code: 'network' }); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error('upload'), { code: data.error || 'network', status: res.status });
+    p.id = data.file.id;
+  }
+  function blobUrl(ticketId, f) {
+    if (!blobs.has(f.id)) {
+      blobs.set(f.id, (async () => {
+        const res = await fetch(`${API}/api/assistance/tickets/${encodeURIComponent(ticketId)}/files/${encodeURIComponent(f.id)}`, { headers: { Authorization: `Bearer ${token()}` } });
+        if (!res.ok) throw new Error('file');
+        return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: f.mime }));
+      })().catch((e) => { blobs.delete(f.id); throw e; }));
+    }
+    return blobs.get(f.id);
+  }
+  function dropBlobs() { blobs.forEach((p) => p.then((u) => URL.revokeObjectURL(u), () => {})); blobs.clear(); }
+  const isPic = (f) => /^image\//.test(f.mime);
+  const filesHtml = (list, out) => `<div class="pj ${out ? 'out' : ''}">${list.map((f) => (isPic(f) ? `<button type="button" class="pic" data-file="${esc(f.id)}" aria-label="Agrandir ${esc(f.name)}">Chargement</button>` : `<button type="button" class="doc" data-file="${esc(f.id)}"><b>${esc(f.name)}</b><span>${weight(f.size)}, télécharger</span></button>`)).join('')}</div>`;
+  const fileOf = (id) => ticket && ticket.messages.flatMap((m) => m.files || []).find((f) => f.id === id);
+  function loadPics() {
+    const id = ticket.id;
+    document.querySelectorAll('#thread .pic').forEach((b) => {
+      const f = fileOf(b.dataset.file);
+      blobUrl(id, f).then((u) => { const i = new Image(); i.alt = f.name; i.src = u; b.replaceChildren(i); }, () => { b.textContent = 'Image indisponible'; });
+    });
+  }
+  function download(u, name) { const a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); }
+  async function openFile(id) {
+    const f = fileOf(id); if (!f) return;
+    const n = nav;
+    try {
+      const u = await blobUrl(ticket.id, f);
+      if (n !== nav) return;
+      if (!isPic(f)) { download(u, f.name); return; }
+      $('zoom-img').src = u; $('zoom-img').alt = f.name; $('zoom-dl').onclick = () => download(u, f.name);
+      if (!$('zoom').open) $('zoom').showModal();
+    } catch (e) { if (n === nav) error('file_load'); }
+  }
+
   // ---------- Accueil ----------
   function teamsView() {
     $('teams').innerHTML = Object.entries(TEAMS).map(([k, t]) => `<article class="team" data-team="${k}"><img src="${IMG}${t.img}" alt=""><button type="button" data-open="${k}"><h2>${t.name}</h2><p>${t.text}</p></button></article>`).join('');
@@ -118,7 +218,7 @@
     }
     if (!ticket) {
       const s = TEAMS[TEAM_OF[subject]].subjects[subject];
-      el.innerHTML = `<div class="start"><h2>${s.length > 1 ? 'Expliquez-nous.' : 'Quelle est votre question ?'}</h2><p>Donnez le plus de détails possible : date, pseudo, lien vers une capture ou une vidéo.</p>${s.slice(1).map((x) => `<button type="button" data-fill>${x}${arrow}</button>`).join('')}</div>`;
+      el.innerHTML = `<div class="start"><h2>${s.length > 1 ? 'Expliquez-nous.' : 'Quelle est votre question ?'}</h2><p>Donnez le plus de détails possible : date, pseudo, capture d'écran, lien vers une vidéo.</p>${s.slice(1).map((x) => `<button type="button" data-fill>${x}${arrow}</button>`).join('')}</div>`;
       shown = 0;
       return;
     }
@@ -131,9 +231,10 @@
       const out = m.from === role;
       const label = last === m.from ? '' : `<span class="by${out ? ' out' : ''}">${out && role === 'player' ? 'Vous' : m.from === 'player' ? esc(ticket.username || 'Joueur') : team}, ${when(m.at)}</span>`;
       last = m.from;
-      return `${label}<div class="m ${out ? 'out' : 'in'}${fresh}">${linkify(m.text)}</div>`;
+      return `${label}${m.text ? `<div class="m ${out ? 'out' : 'in'}${fresh}">${linkify(m.text)}</div>` : ''}${m.files ? filesHtml(m.files, out) : ''}`;
     }).join('') + (ticket.status === 'clos' ? '<p class="sys">Conversation close.</p>' : '');
     shown = ticket.messages.length;
+    loadPics();
     if (near || force) el.scrollTop = el.scrollHeight;
   }
   function footView() {
@@ -142,6 +243,7 @@
     const closed = ticket && ticket.status === 'clos';
     const locked = logged && role === 'owner' && !!ticket;
     $('comp').hidden = !logged || closed || locked;
+    if ($('comp').hidden && picked.length) clearFiles();
     foot.hidden = locked || (logged && !closed);
     if (!logged) {
       const back = `/assistance/${subject ? `?sujet=${subject}` : location.search}`;
@@ -198,18 +300,18 @@
     try { history[replace || EMBED ? 'replaceState' : 'pushState']({}, '', url(q)); } catch (e) { /* aperçu hors ligne */ }
   }
   function home(push) {
-    nav += 1; ticket = null; subject = null; error();
+    nav += 1; clearFiles(); dropBlobs(); ticket = null; subject = null; error();
     if (push) go('');
     show('home'); homeExtras(); refresh();
   }
   function compose(s, push) {
-    nav += 1; ticket = null; role = 'player'; subject = s; error();
+    nav += 1; clearFiles(); dropBlobs(); ticket = null; role = 'player'; subject = s; error();
     if (push) go(`?sujet=${s}`);
     paint(true); scrollTo(0, 0);
     if (!$('comp').hidden && matchMedia('(hover:hover)').matches) $('text').focus();
   }
   function staffHome(push) {
-    nav += 1; ticket = null; subject = null; error();
+    nav += 1; clearFiles(); dropBlobs(); ticket = null; subject = null; error();
     if (push) go('?equipe=1');
     show('staff'); staffView(); refresh();
   }
@@ -223,7 +325,7 @@
       owner = !!data.owner;
       const changed = !ticket || ticket.id !== data.ticket.id;
       ticket = data.ticket; role = data.role; subject = null;
-      if (changed) { shown = 0; $('text').value = ''; fit(); }
+      if (changed) { clearFiles(); dropBlobs(); shown = 0; $('text').value = ''; fit(); }
       [mine, inbox || []].forEach((l) => l.forEach((t) => { if (t.id === id) t.unread = false; }));
       if (role !== 'player') filter = ticket.status;
       paint(true);
@@ -285,21 +387,30 @@
   function fit() { const t = $('text'); t.style.height = ''; t.style.height = `${Math.min(190, Math.max(68, t.scrollHeight))}px`; }
   async function act(fn) {
     if (busy) return;
-    busy = true; $('send').disabled = true; error();
+    busy = true; $('send').disabled = $('attach').disabled = true; error();
     const n = nav;
     try { await fn(n); } catch (e) {
       if (e.status === 401) expired(); else if (n === nav) error(e.code);
     }
-    busy = false; $('send').disabled = false;
+    busy = false; $('send').disabled = $('attach').disabled = false;
   }
   $('comp').addEventListener('submit', (e) => {
     e.preventDefault();
     const text = $('text').value.trim();
-    if (!text) { $('text').focus(); return; }
+    if (!text && !picked.length) { $('text').focus(); return; }
     act(async (n) => {
-      const data = ticket ? await api(`/${encodeURIComponent(ticket.id)}/messages`, { text }) : await api('', { subject, text });
+      const target = ticket; const topic = subject; const sent = picked.slice();
+      for (const p of sent) if (!p.id) await upload(p);
+      if (n !== nav) return; // conversation quittée pendant l'envoi
+      const body = { text, ...(sent.length ? { files: sent.map((p) => p.id) } : {}) };
+      let data;
+      try { data = target ? await api(`/${encodeURIComponent(target.id)}/messages`, body) : await api('', { subject: topic, ...body }); } catch (err) {
+        if (err.code === 'file_missing') sent.forEach((p) => { p.id = null; }); // renvoyés au prochain essai
+        throw err;
+      }
       if (n !== nav) return;
       const created = !ticket;
+      clearFiles(sent);
       if ($('text').value.trim() === text) { $('text').value = ''; fit(); }
       ticket = data.ticket; role = data.role; subject = null;
       if (created) go(`?ticket=${encodeURIComponent(ticket.id)}`, true);
@@ -312,6 +423,16 @@
   $('text').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('comp').requestSubmit(); }
   });
+
+  $('attach').addEventListener('click', () => $('pick').click());
+  $('pick').addEventListener('change', () => { const l = [...$('pick').files]; $('pick').value = ''; addFiles(l); });
+  $('text').addEventListener('paste', (e) => { const l = [...e.clipboardData.files]; if (l.length) { e.preventDefault(); addFiles(l); } });
+  const dragged = (e) => [...e.dataTransfer.types].includes('Files');
+  addEventListener('dragover', (e) => { if (dragged(e)) { e.preventDefault(); $('talk').classList.toggle('drop', $('talk').contains(e.target) && !$('comp').hidden); } });
+  addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('talk').classList.remove('drop'); });
+  addEventListener('drop', (e) => { $('talk').classList.remove('drop'); if (dragged(e)) { e.preventDefault(); if ($('talk').contains(e.target)) addFiles([...e.dataTransfer.files]); } });
+  $('zoom-no').addEventListener('click', () => $('zoom').close());
+  $('zoom').addEventListener('click', (e) => { if (e.target === $('zoom')) $('zoom').close(); });
 
   document.addEventListener('change', (e) => {
     if (e.target.id !== 'move' || !e.target.value) return;
@@ -326,10 +447,12 @@
     const b = e.target.closest('main button');
     if (!b) return;
     const d = b.dataset;
-    if (d.open) expand(d.open);
+    if (d.file) openFile(d.file);
+    else if (d.unfile) { if (!busy) clearFiles([picked[+d.unfile]]); }
+    else if (d.open) expand(d.open);
     else if (d.subject) compose(d.subject, true);
     else if (d.del === 'ask') {
-      $('del-p').textContent = `Ticket de ${ticket.username}, « ${subjectName(ticket.subject)} ». Les messages seront effacés pour le joueur aussi. C'est définitif.`;
+      $('del-p').textContent = `Ticket de ${ticket.username}, « ${subjectName(ticket.subject)} ». Les messages et les fichiers seront effacés pour le joueur aussi. C'est définitif.`;
       $('del').showModal();
     } else if (d.del === 'no') $('del').close();
     else if (d.del === 'yes') {

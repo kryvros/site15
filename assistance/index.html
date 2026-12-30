@@ -22,7 +22,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="/ressources/voidline.ico" type="image/x-icon">
 <link rel="stylesheet" href="/assets/vl-base.css">
-<link rel="stylesheet" href="assistance.css">
+<link rel="stylesheet" href="assistance.css?v=2">
 </head>
 <body>
 <header>
@@ -58,7 +58,10 @@
     <section class="talk" id="talk" aria-label="Conversation">
       <div class="thread" id="thread" role="log" aria-live="polite" tabindex="0"></div>
       <p class="err" id="err" role="alert" hidden></p>
+      <ul class="files" id="files" aria-label="Fichiers à envoyer" hidden></ul>
       <form class="comp" id="comp">
+        <input type="file" id="pick" multiple hidden accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,.txt,.log">
+        <button type="button" id="attach" aria-label="Joindre des fichiers" title="Images, PDF ou texte, 5 Mo par fichier"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/></svg></button>
         <textarea id="text" rows="1" maxlength="2000" aria-label="Votre message" placeholder="Écrivez votre message"></textarea>
         <button type="submit" aria-label="Envoyer" id="send"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
       </form>
@@ -79,6 +82,10 @@
       <div class="desk-talk" id="desk-talk"></div>
     </div>
   </div>
+  <dialog id="zoom" aria-label="Image jointe">
+    <img id="zoom-img" alt="">
+    <div><button class="t-btn" type="button" id="zoom-dl">Télécharger</button><button class="t-btn line" type="button" id="zoom-no">Fermer</button></div>
+  </dialog>
   <dialog id="del" aria-labelledby="del-t">
     <h2 id="del-t">Supprimer ce ticket ?</h2>
     <p id="del-p"></p>
@@ -87,6 +94,6 @@
 </main>
 
 <script src="/assets/auth-menu.js"></script>
-<script src="assistance.js"></script>
+<script src="assistance.js?v=2"></script>
 </body>
 </html>
